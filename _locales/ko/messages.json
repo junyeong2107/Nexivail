@@ -1,0 +1,62 @@
+{
+  "extensionDescription": {
+    "message": "현재 탭 주소의 기본 의심 신호를 기기에서 검사합니다."
+  },
+  "refresh": {
+    "message": "다시 검사"
+  },
+  "inspectionTitle": {
+    "message": "현재 탭"
+  },
+  "inspectionNote": {
+    "message": "주소만 검사합니다. HTTPS이거나 의심 신호가 없어도 사이트 안전을 보장할 수 없습니다."
+  },
+  "settingsTitle": {
+    "message": "설정"
+  },
+  "hostSignals": {
+    "message": "호스트 의심 신호 표시"
+  },
+  "hostSignalsNote": {
+    "message": "IP 주소와 퓨니코드 신호를 표시합니다. 변경 내용은 이 Chrome 프로필에 저장됩니다."
+  },
+  "loading": {
+    "message": "탭 검사 중…"
+  },
+  "unavailable": {
+    "message": "탭 주소를 읽을 수 없습니다. 웹 페이지를 열고 다시 시도하세요."
+  },
+  "unsupported": {
+    "message": "HTTP와 HTTPS 페이지를 검사할 수 있습니다."
+  },
+  "invalid": {
+    "message": "탭 주소를 해석할 수 없습니다."
+  },
+  "connectionHttps": {
+    "message": "HTTPS 주소"
+  },
+  "connectionHttp": {
+    "message": "HTTP 주소 · 연결이 암호화되지 않음"
+  },
+  "hasSignals": {
+    "message": "추가 URL 의심 신호"
+  },
+  "noSignals": {
+    "message": "추가 URL 의심 신호가 발견되지 않았습니다."
+  },
+  "signalIpHost": {
+    "message": "호스트에 IP 주소가 사용되었습니다."
+  },
+  "signalPunycodeHost": {
+    "message": "호스트에 국제화 문자를 위한 퓨니코드가 사용되었습니다."
+  },
+  "signalUserInfo": {
+    "message": "주소의 호스트 앞에 사용자 정보 필드가 있습니다."
+  },
+  "inspectionError": {
+    "message": "탭을 검사하지 못했습니다. 다시 시도하세요."
+  },
+  "settingsError": {
+    "message": "설정을 저장하지 못했습니다. 다시 시도하세요."
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Nexivail",
+  "version": "0.1.0",
+  "description": "__MSG_extensionDescription__",
+  "default_locale": "en",
+  "permissions": ["activeTab", "storage"],
+  "background": {
+    "service_worker": "background/worker.mjs",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Nexivail",
+    "default_popup": "popup/index.html"
+  }
+}

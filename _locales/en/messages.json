@@ -1,0 +1,62 @@
+{
+  "extensionDescription": {
+    "message": "Check the active tab for basic URL warning signs on your device."
+  },
+  "refresh": {
+    "message": "Check again"
+  },
+  "inspectionTitle": {
+    "message": "Current tab"
+  },
+  "inspectionNote": {
+    "message": "This check uses the address only. HTTPS and a lack of signals do not establish that a site is safe."
+  },
+  "settingsTitle": {
+    "message": "Settings"
+  },
+  "hostSignals": {
+    "message": "Show hostname signals"
+  },
+  "hostSignalsNote": {
+    "message": "Includes IP address and Punycode indicators. Changes are saved in this Chrome profile."
+  },
+  "loading": {
+    "message": "Checking the tab…"
+  },
+  "unavailable": {
+    "message": "The tab address is unavailable. Open a web page and try again."
+  },
+  "unsupported": {
+    "message": "Only HTTP and HTTPS pages can be checked."
+  },
+  "invalid": {
+    "message": "The tab address could not be interpreted."
+  },
+  "connectionHttps": {
+    "message": "HTTPS address"
+  },
+  "connectionHttp": {
+    "message": "HTTP address · connection is unencrypted"
+  },
+  "hasSignals": {
+    "message": "Additional URL warning signs"
+  },
+  "noSignals": {
+    "message": "No additional URL warning signs found."
+  },
+  "signalIpHost": {
+    "message": "The hostname is an IP address."
+  },
+  "signalPunycodeHost": {
+    "message": "The hostname uses Punycode for internationalized characters."
+  },
+  "signalUserInfo": {
+    "message": "The address includes a user information field before the hostname."
+  },
+  "inspectionError": {
+    "message": "Could not check the tab. Try again."
+  },
+  "settingsError": {
+    "message": "Could not save the setting. Try again."
+  }
+}
