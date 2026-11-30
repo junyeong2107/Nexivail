@@ -1,3 +1,5 @@
+import { MAX_DOMAIN_LIST_LENGTH } from '../core/domain-validator.mjs'
+
 const message = (key, substitutions) => chrome.i18n.getMessage(key, substitutions)
 const ui = {
   hostname: document.querySelector('#hostname'),
@@ -19,6 +21,8 @@ const ui = {
 }
 
 document.documentElement.lang = message('@@ui_locale').replaceAll('_', '-')
+ui.blockedDomains.maxLength = MAX_DOMAIN_LIST_LENGTH
+ui.exceptionDomains.maxLength = MAX_DOMAIN_LIST_LENGTH
 for (const element of document.querySelectorAll('[data-i18n]')) {
   element.textContent = message(element.dataset.i18n)
 }

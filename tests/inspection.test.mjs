@@ -86,3 +86,72 @@ test('browser API failures reach the worker without embedding input in the resul
   await assert.rejects(store.getHostSignals(), error)
   await assert.rejects(store.setHostSignals(true), error)
 })
+
+test('captured active tab does not change while local settings are loading', async () => {
+  let activeUrl = 'https://first.example.test/'
+  let finishSettings
+  const pendingSettings = new Promise(resolve => { finishSettings = resolve })
+  const inspection = inspectActiveTab({
+    async query() { return [{ url: activeUrl }] }
+  }, {
+    getHostSignals: () => pendingSettings,
+    async getDomainLists() { return { blockedDomains: [], exceptionDomains: [] } }
+  })
+  activeUrl = 'https://second.example.test/'
+  finishSettings(true)
+  assert.equal((await inspection).result.hostname, 'first.example.test')
+})
+
+test('navigation to a different pending URL withholds the previous page result', async () => {
+  const { result, risk } = await inspectActiveTab({
+    async query() {
+      return [{ url: 'https://previous.example.test/', pendingUrl: 'https://next.example.test/' }]
+    }
+  }, {
+    async getHostSignals() { return true },
+    async getDomainLists() { return { blockedDomains: [], exceptionDomains: [] } }
+  })
+  assert.deepEqual(result, { status: 'unavailable' })
+  assert.deepEqual(risk, { status: 'unavailable' })
+})
+
+test('worker only accepts expected popup messages and keeps browser errors private', async t => {
+  const id = 'nexivail-test'
+  const url = `chrome-extension://${id}/popup/index.html`
+  let listener
+  let writes = 0
+  const chromeMock = {
+    runtime: {
+      id,
+      getURL: path => `chrome-extension://${id}/${path}`,
+      onMessage: { addListener(callback) { listener = callback } }
+    },
+    storage: { local: {
+      async get() { return {} },
+      async set() { writes++; throw new Error('private browser error') }
+    } }
+  }
+  t.mock.method(chromeMock.runtime.onMessage, 'addListener')
+  const previous = globalThis.chrome
+  globalThis.chrome = chromeMock
+  t.after(() => {
+    if (previous === undefined) delete globalThis.chrome
+    else globalThis.chrome = previous
+  })
+  await import('../src/background/worker.mjs')
+  assert.equal(chromeMock.runtime.onMessage.addListener.mock.callCount(), 1)
+  const unexpectedResponse = t.mock.fn()
+  for (const sender of [{ id: 'other', url }, { id, url: `${url}?different` }]) {
+    assert.equal(listener({ type: 'setHostSignals', value: true }, sender, unexpectedResponse), undefined)
+  }
+  const sender = { id, url }
+  for (const type of [null, 'constructor', ['setHostSignals'], { toString: null, valueOf: null }]) {
+    assert.equal(listener({ type, value: true }, sender, unexpectedResponse), undefined)
+  }
+  assert.equal(unexpectedResponse.mock.callCount(), 0)
+  assert.equal(writes, 0)
+  const response = await new Promise(resolve =>
+    assert.equal(listener({ type: 'setHostSignals', value: true }, sender, resolve), true))
+  assert.deepEqual(response, { ok: false })
+  assert.equal(writes, 1)
+})

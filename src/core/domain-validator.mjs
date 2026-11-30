@@ -1,7 +1,9 @@
 const IP_V4 = /^(?:\d+\.){3}\d+$/
 const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+const MAX_HOST_LENGTH = 253
 const MAX_LIST_ENTRIES = 200
-const MAX_LIST_LENGTH = MAX_LIST_ENTRIES * 254
+// 각 호스트의 끝점과 윈도우 줄바꿈(CRLF)도 입력 한도에 포함한다.
+export const MAX_DOMAIN_LIST_LENGTH = MAX_LIST_ENTRIES * (MAX_HOST_LENGTH + 3)
 
 export function normalizeWebUrl(rawUrl) {
   if (typeof rawUrl !== 'string' || !rawUrl.trim()) return { status: 'unavailable' }
@@ -22,14 +24,14 @@ export function normalizeWebUrl(rawUrl) {
 
   const hostname = url.hostname.replace(/\.$/, '')
   const isIp = IP_V4.test(hostname) || hostname.startsWith('[')
-  if (!isIp && (hostname.length > 253 || !hostname.split('.').every(label => DNS_LABEL.test(label)))) {
+  if (!isIp && (hostname.length > MAX_HOST_LENGTH || !hostname.split('.').every(label => DNS_LABEL.test(label)))) {
     return { status: 'invalid' }
   }
   return { status: 'ok', url, hostname, isIp }
 }
 
 export function normalizeDomainList(text) {
-  if (typeof text !== 'string' || text.length > MAX_LIST_LENGTH) throw new TypeError('Invalid domain list')
+  if (typeof text !== 'string' || text.length > MAX_DOMAIN_LIST_LENGTH) throw new TypeError('Invalid domain list')
   const lines = text.split(/\r\n|\n|\r/).map(line => line.trim()).filter(Boolean)
   if (lines.length > MAX_LIST_ENTRIES) throw new TypeError('Too many domains')
 

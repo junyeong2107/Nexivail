@@ -67,6 +67,16 @@ test('domain lists normalize host input and reject URL components, wildcards and
   }
 })
 
+test('accepts 200 maximum-length DNS hosts with a trailing dot and CRLF separators', () => {
+  const chunk = 'a'.repeat(63)
+  const names = Array.from({ length: 200 }, (_, i) =>
+    `${chunk}.${chunk}.${chunk}.${'b'.repeat(58)}${String(i).padStart(3, '0')}`)
+  assert.ok(names.every(host => host.length === 253))
+  assert.deepEqual(normalizeDomainList(names.map(host => `${host}.`).join('\r\n')), names)
+  assert.throws(() => normalizeDomainList(Array(201).fill('example.test').join('\n')), TypeError)
+  assert.equal(normalizeWebUrl(`https://${'a'.repeat(64)}.test/`).status, 'invalid')
+})
+
 test('exact list matching has explicit precedence and leaves weighted evidence intact', () => {
   const url = 'https://demo@blocked.example.test/'
   const policies = {
