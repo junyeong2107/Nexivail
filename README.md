@@ -6,7 +6,7 @@ Nexivail은 브라우저에서 현재 탭 주소를 검사하는 Chrome Manifest
 
 1. IntelliJ IDEA에서 저장소 루트를 연다. 별도 빌드나 패키지 설치가 필요 없다.
 2. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켠다.
-3. **압축해제된 확장 프로그램을 로드합니다**를 선택하고 `manifest.json`이 들어 있는 프로젝트 루트 `Nexivail/`을 지정한다. 이전에 `src/`로 로드했다면 새 루트 경로로 다시 추가한다.
+3. **압축해제된 확장 프로그램을 로드합니다**를 선택하고 `manifest.json`이 들어 있는 `Nexivail/src/`를 지정한다. 이전에 프로젝트 루트를 선택했다면 `src/` 경로로 다시 추가한다.
 4. 웹 페이지를 연 다음 확장 프로그램 메뉴에서 **Nexivail**을 클릭한다. **다시 검사**는 해당 시점의 활성 탭을 확인한다.
 5. 코드를 변경한 뒤 확장 프로그램 관리 화면에서 Nexivail을 다시 로드한다.
 
@@ -50,7 +50,7 @@ node -e "require('node:http').createServer((req,res)=>res.end('Nexivail local te
 
 ```powershell
 New-Item -ItemType Directory -Path dist -Force | Out-Null
-tar.exe -a -cf dist/Nexivail.zip manifest.json `
+tar.exe -a -cf dist/Nexivail.zip -C src manifest.json `
   background/worker.mjs background/inspection.mjs core/url-analyzer.mjs `
   storage/settings.mjs popup/index.html popup/popup.css popup/popup.mjs `
   _locales/en/messages.json _locales/ko/messages.json

@@ -6,17 +6,18 @@ Nexivail의 목적은 탐색 중 발생할 수 있는 보안 및 개인정보 �
 
 ```text
 Nexivail/
-  manifest.json              Manifest V3 진입점과 권한
-  background/                Service Worker, 활성 탭 검사와 메시지 처리
-  popup/                     검사 결과와 간단한 설정 화면
-  options/                   별도 사용자 설정 화면 예정
-  content/                   웹페이지 분석과 경고 UI 예정
-  core/
-    url-analyzer.mjs         Chrome API에 의존하지 않는 URL 분석
-  rules/                     탐지 목록과 차단 규칙 예정
-  storage/                   설정 기본값, 검증 및 로컬 저장
-  assets/                    아이콘과 공용 디자인 리소스 예정
-  _locales/{en,ko}/          Chrome i18n 문자열
+  src/                       Chrome 확장 로드 경로
+    manifest.json            Manifest V3 진입점과 권한
+    background/              Service Worker, 활성 탭 검사와 메시지 처리
+    popup/                   검사 결과와 간단한 설정 화면
+    options/                 별도 사용자 설정 화면 예정
+    content/                 웹페이지 분석과 경고 UI 예정
+    core/
+      url-analyzer.mjs       Chrome API에 의존하지 않는 URL 분석
+    rules/                   탐지 목록과 차단 규칙 예정
+    storage/                 설정 기본값, 검증 및 로컬 저장
+    assets/                  아이콘과 공용 디자인 리소스 예정
+    _locales/{en,ko}/        Chrome i18n 문자열
   tests/                     Node 기본 테스트
   docs/                      설계 및 기술 문서
   README.md                  프로젝트 소개와 설치 방법
@@ -27,13 +28,13 @@ Nexivail/
 
 팝업이 요청하면 Service Worker가 활성 탭의 URL을 읽고, 설정과 함께 순수 분석 함수에 넘긴다. 팝업으로 돌려주는 데이터는 호스트, URL 스킴 구분, 의심 신호 코드다. 경로·쿼리·프래그먼트·인증 정보의 값은 표시, 저장 또는 전송하지 않는다. Worker는 검사 이력을 보관하지 않으며 재시작할 때 Chrome Storage에서 설정을 다시 읽는다. 설정 초기화는 읽을 때 기본값을 적용하는 방식이라 업데이트 시 사용자 설정을 덮어쓰지 않는다.
 
-Chrome에서 압축 해제된 확장을 로드할 때 프로젝트 루트를 선택한다. 팝업은 메시지로 검사를 요청하고, Worker가 `core/`의 URL 분석 모듈을 호출한다. 「호스트 의심 신호 표시」 스위치는 IP 주소 및 퓨니코드 신호에 적용한다. HTTP 및 URL 사용자 정보 포함 여부는 항상 검사한다.
+Chrome에서 압축 해제된 확장을 로드할 때 `src/`를 선택한다. 팝업은 메시지로 검사를 요청하고, Worker가 `src/core/`의 URL 분석 모듈을 호출한다. 「호스트 의심 신호 표시」 스위치는 IP 주소 및 퓨니코드 신호에 적용한다. HTTP 및 URL 사용자 정보 포함 여부는 항상 검사한다.
 
 웹 스토어 ZIP에는 Manifest와 실행에 필요한 코드, 팝업 리소스, 번역만 담는다. 파일 목록과 생성 명령은 [README의 출시 절차](../README.md#출시)에 있다.
 
 ## 확장 설계
 
-`core/`의 피싱 탐지(`phishing-detector.mjs`), 도메인 검증(`domain-validator.mjs`), 추적기 탐지(`tracker-detector.mjs`), 위험 판정 통합(`risk-engine.mjs`) 모듈은 해당 기능을 구현하는 단계에서 추가한다.
+`src/core/`의 피싱 탐지(`phishing-detector.mjs`), 도메인 검증(`domain-validator.mjs`), 추적기 탐지(`tracker-detector.mjs`), 위험 판정 통합(`risk-engine.mjs`) 모듈은 해당 기능을 구현하는 단계에서 추가한다.
 
 | 기능 | 연결 방식 |
 | --- | --- |

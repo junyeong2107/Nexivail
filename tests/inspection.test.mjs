@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analyzeUrl } from '../core/url-analyzer.mjs'
-import { createSettingsStore } from '../storage/settings.mjs'
-import { inspectActiveTab } from '../background/inspection.mjs'
+import { analyzeUrl } from '../src/core/url-analyzer.mjs'
+import { createSettingsStore } from '../src/storage/settings.mjs'
+import { inspectActiveTab } from '../src/background/inspection.mjs'
 
 test('HTTPS addresses expose the hostname only', () => {
   assert.deepEqual(analyzeUrl('https://docs.example.test:8443/signin?demo=sample#anchor'), {
