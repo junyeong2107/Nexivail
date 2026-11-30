@@ -1,4 +1,8 @@
 ### IntelliJ IDEA ###
+.idea/
+*.iml
+*.ipr
+*.iws
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
@@ -28,3 +32,31 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Extension packages ###
+*.zip
+*.crx
+
+### Local secrets and credentials ###
+.env
+.env.*
+*.env
+secrets/
+.secrets/
+.aws/
+.ssh/
+.npmrc
+.netrc
+_netrc
+credentials.json
+credentials.*.json
+secrets.json
+secrets.*.json
+service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.ppk
