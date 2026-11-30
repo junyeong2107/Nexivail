@@ -58,5 +58,137 @@
   },
   "settingsError": {
     "message": "설정을 저장하지 못했습니다. 다시 시도하세요."
+  },
+  "riskTitle": {
+    "message": "URL 위험 분석"
+  },
+  "riskScore": {
+    "message": "규칙 점수 · $POINTS$점",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "riskNote": {
+    "message": "점수는 URL 의심 신호를 합산한 값이며 악성 사이트일 확률을 뜻하지 않습니다."
+  },
+  "list_exception": {
+    "message": "예외 목록 일치 · $HOST$",
+    "placeholders": {
+      "HOST": {
+        "content": "$1"
+      }
+    }
+  },
+  "list_userBlocked": {
+    "message": "사용자 차단 목록 일치 · $HOST$",
+    "placeholders": {
+      "HOST": {
+        "content": "$1"
+      }
+    }
+  },
+  "list_knownRisk": {
+    "message": "알려진 위험 목록 일치 · $HOST$",
+    "placeholders": {
+      "HOST": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_urlUserInfo": {
+    "message": "+$POINTS$점 · 호스트 앞에 사용자 정보 필드가 있습니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_publicIpHost": {
+    "message": "+$POINTS$점 · 일반적인 로컬 범위 밖의 IP 주소를 직접 사용합니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_brandImitation_embedded": {
+    "message": "+$POINTS$점 · $BRAND$의 보호 도메인이 공식 도메인 범위 밖의 호스트 이름에 삽입되어 있습니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      },
+      "BRAND": {
+        "content": "$2"
+      }
+    }
+  },
+  "evidence_brandImitation_unicode": {
+    "message": "+$POINTS$점 · 호스트에 $BRAND$ 이름과 닮은 유니코드 문자가 있습니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      },
+      "BRAND": {
+        "content": "$2"
+      }
+    }
+  },
+  "evidence_brandImitation_auth": {
+    "message": "+$POINTS$점 · 호스트에 $BRAND$ 이름 또는 유사 표기가 있고 인증 관련 문구가 함께 나타납니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      },
+      "BRAND": {
+        "content": "$2"
+      }
+    }
+  },
+  "evidence_mixedScripts": {
+    "message": "+$POINTS$점 · 호스트의 한 라벨에서 라틴·키릴·그리스 문자 중 여러 문자 체계가 섞여 있습니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_deceptiveHost": {
+    "message": "+$POINTS$점 · 호스트 이름에 인증 관련 단어와 깊은 하위 도메인 또는 여러 하이픈이 함께 나타납니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_authContext": {
+    "message": "+$POINTS$점 · 다른 위험 신호와 함께 인증 관련 단어가 나타납니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "domainListsTitle": {
+    "message": "도메인 목록"
+  },
+  "domainListsNote": {
+    "message": "한 줄에 호스트 하나를 입력하세요. 정확히 일치할 때 적용하며 예외 목록이 우선합니다. 일치 여부는 검사 결과에 표시됩니다."
+  },
+  "blockedDomains": {
+    "message": "차단 목록"
+  },
+  "exceptionDomains": {
+    "message": "예외 목록"
+  },
+  "saveDomainLists": {
+    "message": "도메인 목록 저장"
+  },
+  "domainListsSaved": {
+    "message": "도메인 목록을 저장했습니다."
+  },
+  "domainListsError": {
+    "message": "목록을 저장하지 못했습니다. 경로, 포트, 와일드카드 없이 목록당 호스트 200개까지 입력할 수 있습니다."
   }
 }

@@ -16,6 +16,7 @@ body { width: min(350px, calc(100vw - 32px)); margin: 0; padding: 16px; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 h1 { margin: 0; font-size: 1.5rem; letter-spacing: -.025em; }
 h2 { margin: 0 0 8px; font-size: 1rem; }
+h3 { margin: 0 0 6px; font-size: 1rem; }
 p { margin: 0 0 6px; }
 main { display: grid; gap: 10px; }
 section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
@@ -39,3 +40,10 @@ li + li { margin-top: 4px; }
 #connection { color: var(--accent); }
 #connection.warning, #settings-error, ul { color: var(--warning); }
 #settings-error { margin: 6px 0 0; }
+#risk, details { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+summary { cursor: pointer; font-weight: 650; }
+fieldset { display: grid; gap: 6px; border: 0; margin: 8px 0 0; padding: 0; min-inline-size: 0; }
+fieldset button { justify-self: start; }
+textarea { box-sizing: border-box; width: 100%; resize: vertical; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px; }
+#list-match { overflow-wrap: anywhere; font-weight: 650; }
+#domain-lists-status:not(:empty) { margin: 8px 0 0; }

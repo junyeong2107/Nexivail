@@ -9,7 +9,7 @@
 - UI 문자열을 바꿀 때는 `src/_locales/en/`과 `src/_locales/ko/`를 함께 갱신한다.
 - Manifest에 배포용 경로나 리소스를 추가할 때는 README의 ZIP 파일 목록도 갱신한다.
 - 실제 피싱·악성 사이트에 접속하지 않는다. `.test`, 문서용 IP 또는 루프백 주소로 테스트한다.
-- 변경 후 `node --test tests/inspection.test.mjs`를 실행한다. 출시 범위나 확인 결과가 바뀌면 `ROADMAP.md`를 갱신한다.
+- 변경 후 `node --test`를 실행한다. 출시 범위나 확인 결과가 바뀌면 `ROADMAP.md`를 갱신한다.
 
 ## Git 작업 규칙
 

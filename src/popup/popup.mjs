@@ -1,4 +1,4 @@
-const message = key => chrome.i18n.getMessage(key)
+const message = (key, substitutions) => chrome.i18n.getMessage(key, substitutions)
 const ui = {
   hostname: document.querySelector('#hostname'),
   connection: document.querySelector('#connection'),
@@ -6,7 +6,16 @@ const ui = {
   signals: document.querySelector('#signals'),
   refresh: document.querySelector('#refresh'),
   hostSignals: document.querySelector('#host-signals'),
-  settingsError: document.querySelector('#settings-error')
+  settingsError: document.querySelector('#settings-error'),
+  risk: document.querySelector('#risk'),
+  riskScore: document.querySelector('#risk-score'),
+  listMatch: document.querySelector('#list-match'),
+  evidence: document.querySelector('#risk-evidence'),
+  domainLists: document.querySelector('#domain-lists'),
+  domainFields: document.querySelector('#domain-fields'),
+  blockedDomains: document.querySelector('#blocked-domains'),
+  exceptionDomains: document.querySelector('#exception-domains'),
+  domainListsStatus: document.querySelector('#domain-lists-status')
 }
 
 document.documentElement.lang = message('@@ui_locale').replaceAll('_', '-')
@@ -25,6 +34,7 @@ const signalMessages = {
   userInfo: 'signalUserInfo'
 }
 let savedHostSignals
+let loadedDomainLists = false
 
 async function request(type, payload = {}) {
   const response = await chrome.runtime.sendMessage({ type, ...payload })
@@ -35,6 +45,7 @@ async function request(type, payload = {}) {
 function setBusy(busy) {
   ui.refresh.disabled = busy
   ui.hostSignals.disabled = busy || savedHostSignals === undefined
+  ui.domainFields.disabled = busy || !loadedDomainLists
 }
 
 function clearResult(status) {
@@ -44,10 +55,36 @@ function clearResult(status) {
   ui.connection.textContent = ''
   ui.signals.hidden = true
   ui.signals.replaceChildren()
+  ui.risk.hidden = true
   ui.status.textContent = message(status)
 }
 
-function renderResult(result) {
+function renderRisk(risk) {
+  ui.riskScore.textContent = message('riskScore', String(risk.score))
+  ui.listMatch.hidden = !risk.listMatch
+  ui.listMatch.textContent = risk.listMatch
+    ? message(`list_${risk.listMatch.type}`, risk.listMatch.hostname)
+    : ''
+  ui.evidence.replaceChildren()
+  for (const item of risk.evidence) {
+    const entry = document.createElement('li')
+    const args = [String(item.points)]
+    if (item.brand) args.push(item.brand)
+    const key = item.reason ? `evidence_${item.code}_${item.reason}` : `evidence_${item.code}`
+    entry.textContent = message(key, args)
+    ui.evidence.append(entry)
+  }
+  ui.evidence.hidden = risk.evidence.length === 0
+  ui.risk.hidden = false
+}
+
+function fillDomainLists(domainLists) {
+  ui.blockedDomains.value = domainLists.blockedDomains.join('\n')
+  ui.exceptionDomains.value = domainLists.exceptionDomains.join('\n')
+  loadedDomainLists = true
+}
+
+function renderResult(result, risk) {
   if (result.status !== 'ok') {
     clearResult(unavailableMessages[result.status] ?? 'inspectionError')
     return
@@ -67,16 +104,21 @@ function renderResult(result) {
     ui.signals.append(item)
   }
   ui.signals.hidden = entries.length === 0
-  ui.status.textContent = message(entries.length > 0 ? 'hasSignals' : 'noSignals')
+  ui.status.textContent = entries.length > 0
+    ? message('hasSignals')
+    : risk.evidence.length === 0 && !risk.listMatch ? message('noSignals') : ''
+  renderRisk(risk)
 }
 
 async function inspect() {
   clearResult('loading')
   try {
-    const { result, showHostSignals } = await request('inspect')
+    const { result, risk, showHostSignals, domainLists } = await request('inspect')
     savedHostSignals = showHostSignals
     ui.hostSignals.checked = showHostSignals
-    renderResult(result)
+    // 다시 검사해도 사용자가 편집 중인 목록은 덮어쓰지 않는다.
+    if (!loadedDomainLists) fillDomainLists(domainLists)
+    renderResult(result, risk)
   } catch {
     clearResult('inspectionError')
   }
@@ -90,6 +132,26 @@ async function refresh() {
 }
 
 ui.refresh.addEventListener('click', refresh)
+ui.domainLists.addEventListener('submit', async event => {
+  event.preventDefault()
+  setBusy(true)
+  ui.domainListsStatus.textContent = ''
+  try {
+    const domainLists = await request('setDomainLists', {
+      value: {
+        blockedDomains: ui.blockedDomains.value,
+        exceptionDomains: ui.exceptionDomains.value
+      }
+    })
+    fillDomainLists(domainLists)
+    ui.domainListsStatus.textContent = message('domainListsSaved')
+    await inspect()
+  } catch {
+    ui.domainListsStatus.textContent = message('domainListsError')
+  } finally {
+    setBusy(false)
+  }
+})
 ui.hostSignals.addEventListener('change', async () => {
   setBusy(true)
   ui.settingsError.hidden = true

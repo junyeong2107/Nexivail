@@ -20,6 +20,13 @@
           <p id="connection" hidden></p>
           <p id="status"></p>
           <ul id="signals" hidden></ul>
+          <div id="risk" hidden>
+            <h3 data-i18n="riskTitle"></h3>
+            <p id="risk-score"></p>
+            <p id="list-match" hidden></p>
+            <ul id="risk-evidence" hidden></ul>
+            <p class="hint" data-i18n="riskNote"></p>
+          </div>
         </div>
         <p class="hint" data-i18n="inspectionNote"></p>
       </section>
@@ -31,6 +38,20 @@
         </label>
         <p class="hint" id="settings-note" data-i18n="hostSignalsNote"></p>
         <p id="settings-error" role="alert" hidden></p>
+        <details>
+          <summary data-i18n="domainListsTitle"></summary>
+          <p class="hint" id="domain-lists-note" data-i18n="domainListsNote"></p>
+          <form id="domain-lists" aria-describedby="domain-lists-note">
+            <fieldset id="domain-fields" disabled>
+              <label for="blocked-domains" data-i18n="blockedDomains"></label>
+              <textarea id="blocked-domains" rows="3" maxlength="50800" spellcheck="false"></textarea>
+              <label for="exception-domains" data-i18n="exceptionDomains"></label>
+              <textarea id="exception-domains" rows="3" maxlength="50800" spellcheck="false"></textarea>
+              <button type="submit" data-i18n="saveDomainLists"></button>
+            </fieldset>
+          </form>
+          <p id="domain-lists-status" role="status"></p>
+        </details>
       </section>
     </main>
   </body>

@@ -58,5 +58,137 @@
   },
   "settingsError": {
     "message": "Could not save the setting. Try again."
+  },
+  "riskTitle": {
+    "message": "URL risk assessment"
+  },
+  "riskScore": {
+    "message": "Rule score · $POINTS$ points",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "riskNote": {
+    "message": "The rule score expresses URL signals, not the probability of a malicious site."
+  },
+  "list_exception": {
+    "message": "Exception list match · $HOST$",
+    "placeholders": {
+      "HOST": {
+        "content": "$1"
+      }
+    }
+  },
+  "list_userBlocked": {
+    "message": "User blocklist match · $HOST$",
+    "placeholders": {
+      "HOST": {
+        "content": "$1"
+      }
+    }
+  },
+  "list_knownRisk": {
+    "message": "Known-risk list match · $HOST$",
+    "placeholders": {
+      "HOST": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_urlUserInfo": {
+    "message": "+$POINTS$ · User information appears before the host.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_publicIpHost": {
+    "message": "+$POINTS$ · The URL uses an IP address outside common local ranges.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_brandImitation_embedded": {
+    "message": "+$POINTS$ · The hostname embeds a listed $BRAND$ domain outside its authentic suffix.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      },
+      "BRAND": {
+        "content": "$2"
+      }
+    }
+  },
+  "evidence_brandImitation_unicode": {
+    "message": "+$POINTS$ · The hostname contains Unicode characters that resemble $BRAND$.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      },
+      "BRAND": {
+        "content": "$2"
+      }
+    }
+  },
+  "evidence_brandImitation_auth": {
+    "message": "+$POINTS$ · The hostname contains $BRAND$ or a lookalike alongside authentication wording.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      },
+      "BRAND": {
+        "content": "$2"
+      }
+    }
+  },
+  "evidence_mixedScripts": {
+    "message": "+$POINTS$ · A hostname label mixes Latin, Cyrillic or Greek scripts.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_deceptiveHost": {
+    "message": "+$POINTS$ · The hostname combines authentication wording with deep nesting or multiple hyphens.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_authContext": {
+    "message": "+$POINTS$ · Authentication wording accompanies another risk signal.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "domainListsTitle": {
+    "message": "Domain lists"
+  },
+  "domainListsNote": {
+    "message": "Enter one exact hostname per line. Exceptions take precedence. List matches appear in results."
+  },
+  "blockedDomains": {
+    "message": "Blocklist"
+  },
+  "exceptionDomains": {
+    "message": "Exceptions"
+  },
+  "saveDomainLists": {
+    "message": "Save domain lists"
+  },
+  "domainListsSaved": {
+    "message": "Domain lists saved."
+  },
+  "domainListsError": {
+    "message": "Could not save the lists. Enter up to 200 hostnames per list, without paths, ports or wildcards."
   }
 }

@@ -1,4 +1,16 @@
+import { normalizeDomainList } from '../core/domain-validator.mjs'
+
 const HOST_SIGNALS_KEY = 'showHostSignals'
+const DOMAIN_LISTS_KEY = 'domainLists'
+
+function readStoredList(value) {
+  if (!Array.isArray(value) || !value.every(entry => typeof entry === 'string')) return []
+  try {
+    return normalizeDomainList(value.join('\n'))
+  } catch {
+    return []
+  }
+}
 
 export function createSettingsStore(area) {
   return {
@@ -11,6 +23,23 @@ export function createSettingsStore(area) {
     async setHostSignals(value) {
       if (typeof value !== 'boolean') throw new TypeError('showHostSignals must be a boolean')
       await area.set({ [HOST_SIGNALS_KEY]: value })
+    },
+    async getDomainLists() {
+      const result = await area.get(DOMAIN_LISTS_KEY)
+      const lists = result[DOMAIN_LISTS_KEY]
+      return {
+        blockedDomains: readStoredList(lists?.blockedDomains),
+        exceptionDomains: readStoredList(lists?.exceptionDomains)
+      }
+    },
+    async setDomainLists(values) {
+      const domainLists = {
+        blockedDomains: normalizeDomainList(values?.blockedDomains),
+        exceptionDomains: normalizeDomainList(values?.exceptionDomains)
+      }
+      // 두 목록을 모두 검증한 후 한 번에 저장한다.
+      await area.set({ [DOMAIN_LISTS_KEY]: domainLists })
+      return domainLists
     }
   }
 }

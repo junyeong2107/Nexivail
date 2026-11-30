@@ -58,10 +58,16 @@ test('inspection queries the active tab and applies local settings', async () =>
       return [{ url: 'http://127.0.0.1/' }]
     }
   }
-  const settings = { async getHostSignals() { return false } }
+  const domainLists = { blockedDomains: [], exceptionDomains: [] }
+  const settings = {
+    async getHostSignals() { return false },
+    async getDomainLists() { return domainLists }
+  }
   assert.deepEqual(await inspectActiveTab(tabs, settings), {
     result: { status: 'ok', hostname: '127.0.0.1', scheme: 'http', signals: ['http'] },
-    showHostSignals: false
+    risk: { status: 'ok', hostname: '127.0.0.1', score: 0, evidence: [], listMatch: null },
+    showHostSignals: false,
+    domainLists
   })
   assert.equal((await inspectActiveTab({ async query() { return [] } }, settings)).result.status, 'unavailable')
   assert.equal((await inspectActiveTab({ async query() { return [{}] } }, settings)).result.status, 'unavailable')
@@ -70,7 +76,8 @@ test('inspection queries the active tab and applies local settings', async () =>
 test('browser API failures reach the worker without embedding input in the result', async () => {
   const error = new Error('API unavailable')
   await assert.rejects(inspectActiveTab({ async query() { throw error } }, {
-    async getHostSignals() { return true }
+    async getHostSignals() { return true },
+    async getDomainLists() { return { blockedDomains: [], exceptionDomains: [] } }
   }), error)
   const store = createSettingsStore({
     async get() { throw error },
