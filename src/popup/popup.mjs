@@ -19,6 +19,7 @@ const ui = {
   evidence: document.querySelector('#risk-evidence'),
   uncheckedItems: document.querySelector('#unchecked-items'),
   domainLists: document.querySelector('#domain-lists'),
+  domainListIssues: document.querySelector('#domain-list-issues'),
   domainFields: document.querySelector('#domain-fields'),
   blockedDomains: document.querySelector('#blocked-domains'),
   exceptionDomains: document.querySelector('#exception-domains'),
@@ -107,6 +108,17 @@ function fillDomainLists(domainLists) {
   loadedDomainLists = true
 }
 
+function renderDomainListIssues(domainLists) {
+  // URL을 검사할 수 없는 탭에서도 목록 복구에 필요한 상태를 설정에 표시한다.
+  ui.domainListIssues.replaceChildren()
+  for (const { list, status } of domainLists.userListIssues ?? []) {
+    const entry = document.createElement('li')
+    entry.textContent = message(`domainListIssue_${status}`, list ? message(list) : undefined)
+    ui.domainListIssues.append(entry)
+  }
+  ui.domainListIssues.hidden = ui.domainListIssues.childElementCount === 0
+}
+
 function renderResult(result, risk) {
   if (result.status !== 'ok' || !risk.completed) {
     clearResult(unavailableMessages[result.status] ?? 'inspectionError')
@@ -141,6 +153,7 @@ async function inspect() {
     ui.hostSignals.checked = showHostSignals
     // 다시 검사해도 사용자가 편집 중인 목록은 덮어쓰지 않는다.
     if (!loadedDomainLists) fillDomainLists(domainLists)
+    renderDomainListIssues(domainLists)
     renderResult(result, risk)
   } catch {
     clearResult('inspectionError')
@@ -167,6 +180,7 @@ ui.domainLists.addEventListener('submit', async event => {
       }
     })
     fillDomainLists(domainLists)
+    renderDomainListIssues(domainLists)
     ui.domainListsStatus.textContent = message('domainListsSaved')
     await inspect()
   } catch {

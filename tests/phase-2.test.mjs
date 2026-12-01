@@ -81,6 +81,42 @@ test('truncation preserves definite encoding errors and excludes incomplete esca
   assert.ok(partialEscape.notChecked.includes('pathScanLimit'))
 })
 
+test('a long final segment still reports definite UTF-8 errors before the scan boundary', () => {
+  for (const path of [
+    '/%FF',
+    '/%FF' + 'x'.repeat(4100),
+    '/%QQ' + 'x'.repeat(4100),
+    '/%E0%80%80' + 'x'.repeat(4100),
+    '/%FF' + 'x'.repeat(4086) + '%E2%82%AC',
+    '/' + 'x'.repeat(4090) + '%E2%41', // 알려진 %4는 UTF-8 연속 바이트가 될 수 없다.
+    '/' + 'x'.repeat(4090) + '%E0%80%80',
+    '/' + 'x'.repeat(4090) + '%F4%90%80%80',
+    '/' + 'x'.repeat(4093) + '%80'
+  ]) {
+    const risk = assessUrlRisk(`https://example.test${path}`)
+    assert.ok(codes(risk).includes('malformedEncoding'), path.slice(0, 16))
+    assert.equal(risk.notChecked.includes('pathScanLimit'), path.length > 4096)
+  }
+})
+
+test('a scan cutoff only exempts genuinely incomplete percent escapes and UTF-8 tails', () => {
+  for (const [padding, tail] of [
+    [4093, '%2F'], // 4096자 안에는 %2만 들어간다.
+    [4093, '%C2%A2'], // %C는 유효한 UTF-8 시작 바이트로 완성될 수 있다.
+    [4090, '%E0%A0%80'], // %A는 E0 뒤의 유효한 연속 바이트로 완성될 수 있다.
+    [4089, '%E2%82%AC'], // UTF-8 3바이트 중 2바이트만 들어간다.
+    [4091, '%F0%9F%98%80'] // UTF-8 4바이트 중 첫 바이트와 다음 이스케이프 일부만 들어간다.
+  ]) {
+    const risk = assessUrlRisk('https://example.test/' + 'x'.repeat(padding) + tail)
+    assert.ok(risk.notChecked.includes('pathScanLimit'), tail)
+    assert.ok(!codes(risk).includes('malformedEncoding'), tail)
+  }
+  assert.ok(codes(assessUrlRisk('https://example.test/%E2%82')).includes('malformedEncoding'))
+  const beyondLimit = assessUrlRisk('https://example.test/' + 'x'.repeat(4095) + '%FF')
+  assert.ok(beyondLimit.notChecked.includes('pathScanLimit'))
+  assert.ok(!codes(beyondLimit).includes('malformedEncoding'))
+})
+
 test('overlapping host, encoding and authentication evidence only contributes once per group', () => {
   const risk = assessUrlRisk('https://secure-paypal-login.b.c.d.example.com/%2576erify/%QQ')
   assert.ok(codes(risk).includes('deceptiveHost'))

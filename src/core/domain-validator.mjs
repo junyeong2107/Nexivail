@@ -55,8 +55,9 @@ export function normalizeDomainList(text) {
 }
 
 export function normalizeDomainEntries(values, limit = Infinity) {
-  if (values === undefined) return { domains: new Set(), partial: false }
-  if (!Array.isArray(values)) return { domains: new Set(), partial: true }
+  // 호출자가 생략 가능한 입력인지, 기존 설정에서 누락된 필수 키인지 판단할 수 있게 한다.
+  if (values === undefined) return { domains: new Set(), partial: false, status: 'missing' }
+  if (!Array.isArray(values)) return { domains: new Set(), partial: true, status: 'invalid' }
 
   const domains = new Set()
   let partial = values.length > limit
@@ -68,7 +69,7 @@ export function normalizeDomainEntries(values, limit = Infinity) {
     if (hostname) domains.add(hostname)
     else partial = true
   }
-  return { domains, partial }
+  return { domains, partial, status: partial ? 'partial' : 'valid' }
 }
 
 function isLocalIpv4(address) {

@@ -239,7 +239,22 @@
     "message": "Part of the path exceeded the scan limit."
   },
   "unchecked_userLists": {
-    "message": "Some saved list entries could not be checked."
+    "message": "Some saved list data is missing or could not be read."
+  },
+  "domainListIssue_missing": {
+    "message": "$LIST$ is missing from the saved settings.",
+    "placeholders": { "LIST": { "content": "$1" } }
+  },
+  "domainListIssue_invalid": {
+    "message": "$LIST$ is saved in an unreadable format.",
+    "placeholders": { "LIST": { "content": "$1" } }
+  },
+  "domainListIssue_partial": {
+    "message": "Some entries in $LIST$ could not be read.",
+    "placeholders": { "LIST": { "content": "$1" } }
+  },
+  "domainListIssue_invalidContainer": {
+    "message": "The saved domain list settings could not be read."
   },
   "evidence_brandImitation_typo": {
     "message": "+$POINTS$ · The registrable domain is one edit away from $BRAND$ and has authentication, recovery or payment context.",

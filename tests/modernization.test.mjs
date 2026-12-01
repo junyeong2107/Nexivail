@@ -55,6 +55,36 @@ test('inspection batches settings, keeps old schema and reports damaged list ent
   assert.equal((await store.getSettings()).showHostSignals, true)
 })
 
+test('settings distinguish initial, complete, missing, invalid and partially damaged lists', async () => {
+  let state = {}
+  const store = createSettingsStore({ async get() { return state } })
+  const blockedDomains = ['blocked.example.test']
+  const exceptionDomains = ['allowed.example.test']
+  const issue = (list, status) => ({ list, status })
+  const cases = [
+    [{}, [], [], []],
+    [{ domainLists: { blockedDomains: [], exceptionDomains: [] } }, [], [], []],
+    [{ domainLists: { blockedDomains, exceptionDomains } }, blockedDomains, exceptionDomains, []],
+    [{ domainLists: { exceptionDomains } }, [], exceptionDomains, [issue('blockedDomains', 'missing')]],
+    [{ domainLists: { blockedDomains } }, blockedDomains, [], [issue('exceptionDomains', 'missing')]],
+    [{ domainLists: {} }, [], [], [issue('blockedDomains', 'missing'), issue('exceptionDomains', 'missing')]],
+    [{ domainLists: { blockedDomains: 'invalid', exceptionDomains: null } }, [], [],
+      [issue('blockedDomains', 'invalid'), issue('exceptionDomains', 'invalid')]],
+    [{ domainLists: { blockedDomains: [...blockedDomains, 'fixture/path'], exceptionDomains } },
+      blockedDomains, exceptionDomains, [issue('blockedDomains', 'partial')]],
+    [{ domainLists: null }, [], [], [{ status: 'invalidContainer' }]]
+  ]
+  for (const [data, blocked, allowed, issues] of cases) {
+    state = data
+    const { domainLists } = await store.getSettings()
+    assert.deepEqual(domainLists, {
+      blockedDomains: blocked, exceptionDomains: allowed,
+      ...(issues.length ? { userListsPartial: true, userListIssues: issues } : {})
+    }, JSON.stringify(data))
+    assert.deepEqual(await store.getDomainLists(), domainLists)
+  }
+})
+
 test('manifest entry resources, Chrome floor and translated evidence remain available', () => {
   const read = file => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')
   const manifest = JSON.parse(read('manifest.json'))
@@ -70,6 +100,7 @@ test('manifest entry resources, Chrome floor and translated evidence remain avai
   for (const key of [
     ...Object.keys(EVIDENCE_POINTS).map(code => `evidence_${code}`),
     ...BRAND_RULE_ORDER.map(reason => `evidence_brandImitation_${reason}`),
+    ...['missing', 'invalid', 'partial', 'invalidContainer'].map(status => `domainListIssue_${status}`),
     ...Array.from(popup.matchAll(/data-i18n="([^"]+)"/g), match => match[1])
   ]) {
     assert.ok(en[key]?.message && ko[key]?.message, key)

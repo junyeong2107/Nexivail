@@ -9,15 +9,24 @@ function hostSignalSetting(value) {
 }
 
 function readDomainLists(lists) {
-  const blocked = normalizeDomainEntries(lists?.blockedDomains, MAX_LIST_ENTRIES)
-  const exceptions = normalizeDomainEntries(lists?.exceptionDomains, MAX_LIST_ENTRIES)
   const invalidContainer = lists !== undefined &&
     (lists === null || typeof lists !== 'object' || Array.isArray(lists))
+  const saved = invalidContainer ? undefined : lists
+  const blocked = normalizeDomainEntries(saved?.blockedDomains, MAX_LIST_ENTRIES)
+  const exceptions = normalizeDomainEntries(saved?.exceptionDomains, MAX_LIST_ENTRIES)
+  const userListIssues = []
+  // 첫 설치에는 목록이 없어도 정상이다. 저장된 객체에서 빠진 키는 미확인 상태로 전달한다.
+  if (invalidContainer) {
+    userListIssues.push({ status: 'invalidContainer' })
+  } else if (saved !== undefined) {
+    if (blocked.status !== 'valid') userListIssues.push({ list: 'blockedDomains', status: blocked.status })
+    if (exceptions.status !== 'valid') userListIssues.push({ list: 'exceptionDomains', status: exceptions.status })
+  }
   return {
     domainLists: {
       blockedDomains: [...blocked.domains],
       exceptionDomains: [...exceptions.domains],
-      ...(invalidContainer || blocked.partial || exceptions.partial ? { userListsPartial: true } : {})
+      ...(userListIssues.length ? { userListsPartial: true, userListIssues } : {})
     },
     verifiedLists: { blocked, exceptions }
   }

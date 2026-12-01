@@ -239,7 +239,22 @@
     "message": "검사 길이 한도를 넘은 경로 부분"
   },
   "unchecked_userLists": {
-    "message": "저장된 목록 중 형식이 잘못된 항목"
+    "message": "누락되었거나 읽을 수 없는 저장 목록 데이터"
+  },
+  "domainListIssue_missing": {
+    "message": "저장된 설정에 ‘$LIST$’ 항목이 없습니다.",
+    "placeholders": { "LIST": { "content": "$1" } }
+  },
+  "domainListIssue_invalid": {
+    "message": "‘$LIST$’의 저장 형식을 읽을 수 없습니다.",
+    "placeholders": { "LIST": { "content": "$1" } }
+  },
+  "domainListIssue_partial": {
+    "message": "‘$LIST$’의 일부 항목을 읽을 수 없습니다.",
+    "placeholders": { "LIST": { "content": "$1" } }
+  },
+  "domainListIssue_invalidContainer": {
+    "message": "저장된 도메인 목록 설정을 읽을 수 없습니다."
   },
   "evidence_brandImitation_typo": {
     "message": "+$POINTS$점 · 등록 가능 도메인 이름과 $BRAND$ 사이에 문자 한 글자의 차이가 있고 인증·복구·결제 문맥이 함께 나타납니다.",

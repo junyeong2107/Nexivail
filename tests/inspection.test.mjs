@@ -122,6 +122,20 @@ test('navigation to a different pending URL withholds the previous page result',
   })
 })
 
+test('missing stored lists reach the inspection result without dropping valid exact matches', async () => {
+  const store = createSettingsStore({
+    async get() { return { domainLists: { blockedDomains: ['blocked.example.test'] } } }
+  })
+  const checked = await inspectActiveTab({ async query() { return [{ url: 'https://blocked.example.test/' }] } }, store)
+  assert.deepEqual(checked.risk.listMatch, { type: 'userBlocked', hostname: 'blocked.example.test' })
+  assert.ok(checked.risk.notChecked.includes('userLists'))
+  const issues = [{ list: 'exceptionDomains', status: 'missing' }]
+  assert.deepEqual(checked.domainLists.userListIssues, issues)
+  const unavailable = await inspectActiveTab({ async query() { return [] } }, store)
+  assert.equal(unavailable.result.status, 'unavailable')
+  assert.deepEqual(unavailable.domainLists.userListIssues, issues)
+})
+
 test('worker only accepts expected popup messages and keeps browser errors private', async t => {
   const id = 'nexivail-test'
   const url = `chrome-extension://${id}/popup/index.html`
