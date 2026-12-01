@@ -1,6 +1,6 @@
 import { inspectActiveTab } from './inspection.mjs'
 import { createRuleManager } from './rule-manager.mjs'
-import { createSettingsStore, PROTECTION_ENABLED_KEY } from '../storage/settings.mjs'
+import { createSettingsStore, PROTECTION_AWAITING_LISTS_KEY, PROTECTION_ENABLED_KEY } from '../storage/settings.mjs'
 
 const settings = createSettingsStore(chrome.storage.local)
 const protection = createRuleManager(chrome.declarativeNetRequest, settings)
@@ -21,7 +21,8 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== 'local') return
   const listsChanged = Object.hasOwn(changes, 'domainLists')
   if (listsChanged) settings.invalidateDomainLists()
-  if (listsChanged || Object.hasOwn(changes, PROTECTION_ENABLED_KEY)) void protection.settingsChanged()
+  if (listsChanged || Object.hasOwn(changes, PROTECTION_ENABLED_KEY) ||
+      Object.hasOwn(changes, PROTECTION_AWAITING_LISTS_KEY)) void protection.settingsChanged()
 })
 chrome.runtime.onInstalled.addListener(() => { void protection.initialize() })
 chrome.runtime.onStartup.addListener(() => { void protection.initialize() })

@@ -21,7 +21,7 @@ function fixture(initial = {}, initialRules = []) {
       return structuredClone(Object.fromEntries([keys].flat().filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]])))
     },
     async set(values) {
-      fail.beforeWrite?.()
+      fail.beforeWrite?.(values)
       if (fail.write) throw Error('Storage write failed')
       Object.assign(data, structuredClone(values))
       fail.afterWrite?.()
@@ -54,7 +54,8 @@ test('upgrade defaults off, opt-in creates a healthy empty policy, and disable o
   assert.equal((await manager.refresh()).state, 'disabled')
   assert.equal(calls.length, 0)
   assert.equal((await manager.setEnabled(true)).state, 'enabledEmpty')
-  assert.deepEqual(data.domainLists, { blockedDomains: [], exceptionDomains: [] })
+  assert.equal(Object.hasOwn(data, 'domainLists'), false)
+  assert.equal(data.protectionAwaitingLists, true)
   await manager.setDomainLists(lists('example.test\nsub.example.test', 'example.test'))
   const state = await manager.getStatus()
   assert.equal(state.state, 'active')
@@ -174,7 +175,9 @@ test('an external change during regex validation skips submission of the old sna
 })
 
 test('initialization and own Storage notifications share a verification pass', async () => {
-  const { manager, calls, counts, fail } = fixture({ protectionEnabled: true, domainLists: stored('first.test') })
+  const { manager, calls, counts, fail } = fixture({
+    protectionEnabled: true, protectionAwaitingLists: false, domainLists: stored('first.test')
+  })
   await manager.initialize()
   await manager.initialize()
   assert.deepEqual(counts, { storageGet: 1, ruleGet: 1 })
@@ -239,4 +242,137 @@ test('inspection compares the lists and toggle it read before trusting confirmed
   assert.equal((await manager.getStatus()).state, 'active')
   assert.equal(calls.length, 2)
   assert.equal((await manager.getStatusForInspection(fresh.protectionIntent)).state, 'active')
+})
+
+test('first opt-in keeps a list written externally while Chrome rules are being read', async () => {
+  const { manager, data, dnr, applied, start } = fixture()
+  let entered
+  let release
+  const held = new Promise(resolve => { entered = resolve })
+  const get = dnr.getDynamicRules
+  dnr.getDynamicRules = () => {
+    dnr.getDynamicRules = get
+    entered()
+    return new Promise(resolve => { release = resolve })
+  }
+  const activation = manager.setEnabled(true)
+  await held
+  data.domainLists = stored('external.test', ['allowed.test'])
+  // Chrome Storage 알림이 도착하기 전에 활성화 작업이 계속되는 경우도 검증한다.
+  release([])
+  assert.equal((await activation).state, 'active')
+  assert.deepEqual(data.domainLists, stored('external.test', ['allowed.test']))
+  assert.match([...applied.values()][0].condition.regexFilter, /external/)
+  await manager.settingsChanged()
+  assert.equal((await start().refresh()).state, 'active')
+  await manager.setEnabled(false)
+  delete data.domainLists
+  assert.equal((await manager.setEnabled(true)).state, 'needsRepair')
+})
+
+test('an empty first activation survives restart but loses its grant after an external list is applied', async () => {
+  const { manager, data, start, applied } = fixture()
+  assert.equal((await manager.setEnabled(true)).state, 'enabledEmpty')
+  assert.equal(Object.hasOwn(data, 'domainLists'), false)
+  const restarted = start()
+  assert.equal((await restarted.refresh()).state, 'enabledEmpty')
+  assert.equal((await restarted.setEnabled(false)).state, 'disabled')
+  assert.equal((await restarted.setEnabled(true)).state, 'enabledEmpty')
+  data.domainLists = stored('external.test', ['allowed.test'])
+  assert.equal((await restarted.settingsChanged()).state, 'active')
+  delete data.domainLists
+  assert.equal((await start().refresh()).state, 'needsRepair')
+  assert.equal(applied.size, 1)
+})
+
+test('regex support is shared only per reconciliation with at most 32 simultaneous requests', async () => {
+  const { manager, dnr, applied, calls } = fixture({ protectionEnabled: true })
+  let active = 0
+  let peak = 0
+  const checks = []
+  dnr.isRegexSupported = async options => {
+    checks.push(options)
+    peak = Math.max(peak, ++active)
+    await Promise.resolve()
+    active--
+    return { isSupported: true }
+  }
+  const prefix = 'a'.repeat(63)
+  const longHosts = Array.from({ length: 160 }, (_, index) => prefix + '.long' + index + '.example.test')
+  const shortHosts = Array.from({ length: 40 }, (_, index) => 'short' + index + '.test')
+  await manager.setDomainLists(lists([...longHosts, ...shortHosts].join('\n')))
+  assert.equal((await manager.getStatus()).state, 'active')
+  assert.equal(checks.length, 41)
+  assert.equal(peak, 32)
+  assert.ok(checks.every(check => check.isCaseSensitive === false && check.requireCapturing === false))
+  assert.equal(applied.size, 200)
+  assert.equal(calls.length, 1)
+  assert.equal(new Set([...applied.values()].flatMap(rule => rule.condition.requestDomains ?? [])).size, 160)
+  await manager.setEnabled(false)
+  await manager.setEnabled(true)
+  assert.equal(checks.length, 82)
+})
+
+test('new stored intent invalidates an old failed status before a delayed event arrives', async () => {
+  const { manager, data, settings, fail } = fixture({ protectionEnabled: true, domainLists: stored('first.test') })
+  await manager.initialize()
+  fail.update = true
+  await manager.setDomainLists(lists('denied-by-api.test'))
+  const failed = await settings.getSettings({ includeProtectionIntent: true })
+  assert.equal((await manager.getStatusForInspection(failed.protectionIntent)).state, 'updateFailed')
+  fail.update = false
+  data.domainLists = stored('after-failure.test')
+  const fresh = await settings.getSettings({ includeProtectionIntent: true })
+  assert.equal((await manager.getStatusForInspection(fresh.protectionIntent)).state, 'updating')
+  assert.equal((await manager.getStatus()).state, 'active')
+  assert.equal((await manager.settingsChanged()).state, 'active')
+})
+
+test('an inspection uses a completed follow-up only when its stored snapshot matches', async () => {
+  const { manager, settings, counts } = fixture()
+  await manager.setDomainLists(lists('first.test'))
+  await manager.setEnabled(true)
+  const before = await settings.getSettings({ includeProtectionIntent: true })
+  await manager.setDomainLists(lists('second.test'))
+  const fresh = await settings.getSettings({ includeProtectionIntent: true })
+  const readsBefore = counts.ruleGet
+  const stale = await manager.getStatusForInspection(before.protectionIntent)
+  assert.equal(stale.state, 'updating')
+  await manager.getStatus()
+  assert.equal((await manager.getStatusForInspection(fresh.protectionIntent)).state, 'active')
+  assert.equal(counts.ruleGet, readsBefore)
+})
+
+test('an enabled legacy profile records its observed lists before an update, then detects loss', async () => {
+  const first = compileProtectionRules(['first.test'])
+  const { manager, data, start, fail, applied } = fixture({
+    protectionEnabled: true, domainLists: stored('first.test')
+  }, first)
+  fail.beforeWrite = () => { delete data.domainLists }
+  assert.equal((await manager.initialize()).state, 'needsRepair')
+  assert.equal(data.protectionAwaitingLists, false)
+  assert.deepEqual([...applied.values()], first)
+  assert.equal((await start().refresh()).state, 'needsRepair')
+})
+
+test('a list seen while disabled is still required on the next activation', async () => {
+  const { manager, data } = fixture({ protectionEnabled: false })
+  await manager.initialize()
+  data.domainLists = stored('external.test')
+  assert.equal((await manager.settingsChanged()).state, 'disabled')
+  assert.equal(data.protectionAwaitingLists, false)
+  delete data.domainLists
+  assert.equal((await manager.setEnabled(true)).state, 'needsRepair')
+})
+
+test('explicit disable still removes protection if legacy list migration cannot be recorded', async () => {
+  const first = compileProtectionRules(['first.test'])
+  const { manager, data, fail, applied } = fixture({
+    protectionEnabled: true, domainLists: stored('first.test')
+  }, first)
+  fail.beforeWrite = values => { fail.write = Object.hasOwn(values, 'protectionAwaitingLists') }
+  assert.equal((await manager.setEnabled(false)).state, 'disabled')
+  assert.equal(data.protectionEnabled, false)
+  assert.deepEqual(data.domainLists, stored('first.test'))
+  assert.equal(applied.size, 0)
 })

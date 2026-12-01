@@ -162,7 +162,12 @@ test('worker only accepts expected popup messages and keeps browser errors priva
     declarativeNetRequest: { async getDynamicRules() { ruleReads++; return [] } },
     storage: {
       local: {
-        async get() { return { domainLists: { blockedDomains: [...blockedDomains], exceptionDomains: [] } } },
+        async get() {
+          return {
+            protectionAwaitingLists: false,
+            domainLists: { blockedDomains: [...blockedDomains], exceptionDomains: [] }
+          }
+        },
         async set() { writes++; throw new Error('private browser error') }
       },
       onChanged: { addListener(callback) { storageListener = callback } }

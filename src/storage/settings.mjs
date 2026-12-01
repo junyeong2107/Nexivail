@@ -3,6 +3,7 @@ import { MAX_LIST_ENTRIES, normalizeDomainEntries, normalizeDomainList } from '.
 const HOST_SIGNALS_KEY = 'showHostSignals'
 const DOMAIN_LISTS_KEY = 'domainLists'
 export const PROTECTION_ENABLED_KEY = 'protectionEnabled'
+export const PROTECTION_AWAITING_LISTS_KEY = 'protectionAwaitingLists'
 
 function hostSignalSetting(value) {
   // 누락되거나 형식이 다른 저장값에는 기본 설정을 적용한다.
@@ -47,8 +48,10 @@ function matchesStoredLists(saved, lists) {
 
 function protectionIntent(result, { domainLists, verifiedLists }) {
   const enabled = result[PROTECTION_ENABLED_KEY]
+  const awaitingLists = result[PROTECTION_AWAITING_LISTS_KEY]
   return {
     enabled: enabled === undefined || typeof enabled === 'boolean' ? enabled : null,
+    awaitingLists: awaitingLists === undefined || typeof awaitingLists === 'boolean' ? awaitingLists : null,
     listsPresent: result[DOMAIN_LISTS_KEY] !== undefined,
     listsPartial: domainLists.userListsPartial === true,
     verifiedLists
@@ -89,23 +92,25 @@ export function createSettingsStore(area) {
     invalidateDomainLists,
     async getProtectionSettings() {
       const startedAt = generation
-      const result = await area.get([PROTECTION_ENABLED_KEY, DOMAIN_LISTS_KEY])
+      const result = await area.get([PROTECTION_ENABLED_KEY, DOMAIN_LISTS_KEY, PROTECTION_AWAITING_LISTS_KEY])
       const lists = verifyDomainLists(result[DOMAIN_LISTS_KEY], startedAt)
       return protectionIntent(result, lists)
     },
-    async setProtectionEnabled(enabled, createEmptyLists) {
+    async setProtectionEnabled(enabled, allowInitialEmpty) {
       if (typeof enabled !== 'boolean') throw new TypeError('protectionEnabled must be a boolean')
       const values = { [PROTECTION_ENABLED_KEY]: enabled }
-      // 첫 설정에서만 빈 목록을 플래그와 함께 저장한다.
-      if (createEmptyLists) values[DOMAIN_LISTS_KEY] = { blockedDomains: [], exceptionDomains: [] }
+      // 최초 활성화도 목록 키는 쓰지 않아 다른 경로가 만든 목록을 보존한다.
+      if (allowInitialEmpty) values[PROTECTION_AWAITING_LISTS_KEY] = true
       await area.set(values)
-      if (createEmptyLists) invalidateDomainLists()
+    },
+    async markProtectionListsSeen() {
+      await area.set({ [PROTECTION_AWAITING_LISTS_KEY]: false })
     },
     async getSettings({ includeProtectionIntent = false } = {}) {
       // 한 번 읽은 스냅샷을 검증하며, Set은 Worker 안에서 목록 대조에만 재사용한다.
       const startedAt = generation
       const keys = [HOST_SIGNALS_KEY, DOMAIN_LISTS_KEY]
-      if (includeProtectionIntent) keys.push(PROTECTION_ENABLED_KEY)
+      if (includeProtectionIntent) keys.push(PROTECTION_ENABLED_KEY, PROTECTION_AWAITING_LISTS_KEY)
       const result = await area.get(keys)
       const lists = verifyDomainLists(result[DOMAIN_LISTS_KEY], startedAt)
       return {
@@ -133,7 +138,7 @@ export function createSettingsStore(area) {
         exceptionDomains: normalizeDomainList(values?.exceptionDomains)
       }
       // 두 목록을 모두 검증한 후 한 번에 저장한다.
-      await area.set({ [DOMAIN_LISTS_KEY]: domainLists })
+      await area.set({ [DOMAIN_LISTS_KEY]: domainLists, [PROTECTION_AWAITING_LISTS_KEY]: false })
       // 같은 정규화 목록을 저장한 경우 Set을 보존하되, 먼저 시작한 읽기는 캐시를 덮지 못하게 한다.
       if (cached && !cached.unconfigured && matchesStoredLists(domainLists, cached.snapshot.domainLists)) generation++
       else invalidateDomainLists()

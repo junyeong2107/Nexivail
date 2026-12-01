@@ -30,7 +30,7 @@ function sameHosts(left, right) {
 
 function sameIntent(left, right) {
   if (!left || !right || left.enabled !== right.enabled || left.listsPresent !== right.listsPresent ||
-      left.listsPartial !== right.listsPartial) return false
+      left.listsPartial !== right.listsPartial || left.awaitingLists !== right.awaitingLists) return false
   return left.verifiedLists === right.verifiedLists || (
     sameHosts(left.verifiedLists.blocked.domains, right.verifiedLists.blocked.domains) &&
     sameHosts(left.verifiedLists.exceptions.domains, right.verifiedLists.exceptions.domains)
@@ -43,7 +43,6 @@ export function createRuleManager(dnr, settings) {
   let tail = Promise.resolve()
   let scheduled
   let last
-  let confirmed
   let revision = 0
   let pending = 0
   let writing = false
@@ -73,22 +72,43 @@ export function createRuleManager(dnr, settings) {
   }
 
   async function reconcile(force = false) {
-    const startedAt = revision
+    let startedAt = revision
+    let intent
     let state = 'unverified'
     let desiredEnabled = null
     let ruleCount = null
     let exceptionCount = null
     let unsupportedHost
-    const result = () => (last = {
-      state, desiredEnabled, ruleCount, exceptionCount, knownRiskAvailable,
-      ...(unsupportedHost === undefined ? {} : { unsupportedHost })
-    })
+    const result = () => {
+      const status = {
+        state, desiredEnabled, ruleCount, exceptionCount, knownRiskAvailable,
+        ...(unsupportedHost === undefined ? {} : { unsupportedHost })
+      }
+      // 실패 상태에도 검증 대상 의도를 연결해 다른 설정에 이전 오류를 표시하지 않는다.
+      last = { status, intent: startedAt === revision ? intent : undefined }
+      return status
+    }
     try {
-      const intent = await settings.getProtectionSettings()
-      // 저장 원본을 확인한 뒤 이미 일치가 확인된 정책이면 Chrome 규칙을 다시 읽거나 만들지 않는다.
-      if (startedAt === revision && !force && sameIntent(confirmed, intent)) return last
-      confirmed = undefined
+      intent = await settings.getProtectionSettings()
       if (startedAt !== revision) return result()
+
+      if (intent.listsPresent && intent.awaitingLists !== false) {
+        // 새 Worker가 살아나도 이미 존재했던 목록의 손실을 최초 설치로 처리하지 않는다.
+        try {
+          await writeIntent(() => settings.markProtectionListsSeen())
+        } catch (error) {
+          // 초기화 기록이 실패해도 명시적으로 끈 규칙은 제거할 수 있어야 한다.
+          if (intent.enabled === true) throw error
+        }
+        startedAt = revision
+        intent = undefined
+        intent = await settings.getProtectionSettings()
+        if (startedAt !== revision ||
+            (intent.enabled === true && intent.listsPresent && intent.awaitingLists !== false)) return result()
+      }
+      // 저장 원본을 확인한 뒤 이미 일치가 확인된 정책이면 Chrome 규칙을 다시 읽거나 만들지 않는다.
+      if (!force && sameIntent(last?.intent, intent) &&
+          ['active', 'enabledEmpty', 'disabled'].includes(last.status.state)) return last.status
 
       const current = await dnr.getDynamicRules()
       const own = []
@@ -99,10 +119,11 @@ export function createRuleManager(dnr, settings) {
       }
       ruleCount = own.length
       if (startedAt !== revision) return result()
-      const { enabled, listsPresent, listsPartial, verifiedLists } = intent
+      const { enabled, listsPresent, listsPartial, awaitingLists, verifiedLists } = intent
       if (typeof enabled === 'boolean') desiredEnabled = enabled
       else if (enabled === undefined && own.length === 0) desiredEnabled = false
-      if (desiredEnabled === null || (desiredEnabled && (!listsPresent || listsPartial || known.partial))) {
+      const initialEmpty = !listsPresent && awaitingLists === true && own.length === 0
+      if (desiredEnabled === null || (desiredEnabled && ((!listsPresent && !initialEmpty) || listsPartial || known.partial))) {
         // 손상된 설정으로 기존 규칙을 비우지 않는다. 명시적 비활성화는 그대로 처리한다.
         state = 'needsRepair'
         return result()
@@ -129,15 +150,25 @@ export function createRuleManager(dnr, settings) {
       }
       const addRules = [...wantedById.values()]
 
-      // 확인할 규칙 수를 나누고, 기존 규칙에는 RE2 검사를 반복하지 않는다.
-      for (let offset = 0; offset < addRules.length; offset += 32) {
-        const checks = await Promise.all(addRules.slice(offset, offset + 32).map(({ condition }) =>
+      // 옵션은 고정되어 있다. 이 작업의 같은 정규식만 합치고 실제 도메인별 규칙은 보존한다.
+      let representatives = addRules
+      if (addRules.length > 1) {
+        const seenRegex = new Set()
+        representatives = addRules.filter(({ condition }) => {
+          if (seenRegex.has(condition.regexFilter)) return false
+          seenRegex.add(condition.regexFilter)
+          return true
+        })
+      }
+      // 서로 다른 정규식도 최대 32개씩 확인한다.
+      for (let offset = 0; offset < representatives.length; offset += 32) {
+        const checks = await Promise.all(representatives.slice(offset, offset + 32).map(({ condition }) =>
           dnr.isRegexSupported({ regex: condition.regexFilter, isCaseSensitive: false, requireCapturing: false })))
         if (startedAt !== revision) return result()
         const rejected = checks.findIndex(check => !check.isSupported)
         if (rejected !== -1) {
           state = 'unsupportedRule'
-          const ruleId = addRules[offset + rejected].id
+          const ruleId = representatives[offset + rejected].id
           unsupportedHost = hosts[wanted.findIndex(rule => rule.id === ruleId)]
           return result()
         }
@@ -156,10 +187,8 @@ export function createRuleManager(dnr, settings) {
       }
       state = desiredEnabled ? (ruleCount ? 'active' : 'enabledEmpty') : 'disabled'
       exceptionCount = desiredEnabled ? verifiedLists.exceptions.domains.size : 0
-      confirmed = intent
     } catch {
       // Chrome 및 저장소의 오류 원문은 팝업 응답에 노출하지 않는다.
-      confirmed = undefined
     }
     return result()
   }
@@ -179,7 +208,7 @@ export function createRuleManager(dnr, settings) {
   }
 
   function initialize() {
-    if (initialized) return tail.then(() => last)
+    if (initialized) return tail.then(() => last?.status)
     initialized = true
     return schedule(true)
   }
@@ -192,9 +221,8 @@ export function createRuleManager(dnr, settings) {
   }
 
   async function getStatus() {
-    const observed = tail
-    await observed
-    return observed === tail ? (last ?? initialize()) : updatingState()
+    await tail
+    return pending ? updatingState() : (last?.status ?? initialize())
   }
 
   return {
@@ -209,22 +237,23 @@ export function createRuleManager(dnr, settings) {
     async getStatusForInspection(intent) {
       if (pending && last) return updatingState(intent)
       const status = await getStatus()
-      if (status.state === 'updating' || pending) return updatingState(intent)
-      if (confirmed && !sameIntent(confirmed, intent)) {
-        // 아직 변경 알림을 못 받았어도 팝업이 읽은 설정과 다른 상태를 활성으로 표시하지 않는다.
+      if (pending) return updatingState(intent)
+      if (last?.intent && !sameIntent(last.intent, intent)) {
+        // 아직 변경 알림을 못 받았어도 다른 설정의 적용 결과를 표시하지 않는다.
         schedule(false)
         return updatingState(intent)
       }
-      return status
+      return last?.status ?? status
     },
     setEnabled(value) {
       return serialize(async () => {
         if (typeof value !== 'boolean') throw new TypeError('protectionEnabled must be a boolean')
         const saved = value ? await settings.getProtectionSettings() : null
-        const createEmptyLists = value && saved.enabled !== true && !saved.listsPresent &&
+        const allowInitialEmpty = value && (saved.enabled === undefined || saved.enabled === false) &&
+          !saved.listsPresent && saved.awaitingLists === undefined &&
           !(await dnr.getDynamicRules()).some(rule => isProtectionRuleId(rule.id))
         // 원하는 설정을 먼저 저장한다. 재실행에서도 저장값과 DNR을 다시 비교한다.
-        await writeIntent(() => settings.setProtectionEnabled(value, createEmptyLists))
+        await writeIntent(() => settings.setProtectionEnabled(value, allowInitialEmpty))
         await reconcile()
       }).then(getStatus)
     },
