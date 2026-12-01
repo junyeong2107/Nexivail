@@ -36,6 +36,7 @@ bin/
 ### Extension packages ###
 *.zip
 *.crx
+/src/_metadata/
 
 ### Local secrets and credentials ###
 .env

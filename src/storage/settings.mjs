@@ -1,9 +1,30 @@
 import { MAX_LIST_ENTRIES, normalizeDomainEntries, normalizeDomainList } from '../core/domain-validator.mjs'
+import { FILTER_EXCEPTION_LIMIT } from '../rules/filtering-policy.mjs'
 
 const HOST_SIGNALS_KEY = 'showHostSignals'
 const DOMAIN_LISTS_KEY = 'domainLists'
 export const PROTECTION_ENABLED_KEY = 'protectionEnabled'
 export const PROTECTION_AWAITING_LISTS_KEY = 'protectionAwaitingLists'
+export const FILTERING_SETTINGS_KEY = 'filteringSettings'
+
+const filteringDefaults = { adBlockingEnabled: false, trackerBlockingEnabled: false, exceptions: [] }
+const supportedSite = host => !host.startsWith('[') && !/^\d+(?:\.\d+){3}$/.test(host)
+
+function filteringToggles(value) {
+  return typeof value?.adBlockingEnabled === 'boolean' && typeof value?.trackerBlockingEnabled === 'boolean'
+}
+
+function readFilteringSettings(value) {
+  if (value === undefined) return { ...filteringDefaults, valid: true }
+  const sites = normalizeDomainEntries(value?.exceptions, FILTER_EXCEPTION_LIMIT)
+  const exceptions = [...sites.domains].filter(supportedSite).sort()
+  return {
+    adBlockingEnabled: value?.adBlockingEnabled === true,
+    trackerBlockingEnabled: value?.trackerBlockingEnabled === true,
+    exceptions,
+    valid: filteringToggles(value) && sites.status === 'valid' && exceptions.length === sites.domains.size
+  }
+}
 
 function hostSignalSetting(value) {
   // 누락되거나 형식이 다른 저장값에는 기본 설정을 적용한다.
@@ -90,6 +111,19 @@ export function createSettingsStore(area) {
 
   return {
     invalidateDomainLists,
+    async getFilteringSettings() {
+      const stored = await area.get(FILTERING_SETTINGS_KEY)
+      return readFilteringSettings(stored[FILTERING_SETTINGS_KEY])
+    },
+    async setFilteringSettings(value) {
+      if (!filteringToggles(value)) throw new TypeError('Invalid filtering switches')
+      const exceptions = normalizeDomainList(value.exceptions, FILTER_EXCEPTION_LIMIT).sort()
+      if (exceptions.some(host => !supportedSite(host))) throw new TypeError('Invalid filter exception site')
+      // 필터링 설정만 저장해 도메인 보호 목록과 복구 표시는 유지한다.
+      await area.set({ [FILTERING_SETTINGS_KEY]: {
+        adBlockingEnabled: value.adBlockingEnabled, trackerBlockingEnabled: value.trackerBlockingEnabled, exceptions
+      } })
+    },
     async getProtectionSettings() {
       const startedAt = generation
       const result = await area.get([PROTECTION_ENABLED_KEY, DOMAIN_LISTS_KEY, PROTECTION_AWAITING_LISTS_KEY])

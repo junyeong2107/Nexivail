@@ -1,0 +1,48 @@
+{
+  "commit": "6f38cfc5a5b530ffbf8804a40df50804191e6390",
+  "committedAt": "2026-12-01T23:05:02Z",
+  "hashes": {
+    "easylist/easylist_adservers.txt": "2558a98d3e5bf78676cdd9601baa805db853620a8166cef4ee14ea028d67d116",
+    "easyprivacy/easyprivacy_trackingservers_general.txt": "5383972500e77603ece5e0ed75c028a43d002029d0dc1916291b341583e6a260",
+    "easyprivacy/easyprivacy_trackingservers_thirdparty.txt": "b54f5280b70d60802aa3f0b29c768fb173301dab406eac023f5bcc17220abdbd",
+    "easylist/easylist_allowlist.txt": "bde64b1d292b91dfe5769e1adacad7a43179b76647a159cbc1e8a852de6782ea",
+    "easylist/easylist_allowlist_dimensions.txt": "c6883a360bad74d22493cb5a644d1dafd9dff43932b9547f870b483ed63f1b2a",
+    "easylist/easylist_allowlist_general_hide.txt": "9a562b47478f059b514e34d026dfe24b825cd041903944c2a188205f9e8f36f6",
+    "easylist/easylist_allowlist_popup.txt": "e8a5dc04c65be4482fd6617c724e02b4faac66fafc4a128015407d28c7c48b41",
+    "easylist_adult/adult_allowlist.txt": "79e8ea566e5a85b894a0c0fae64327bbeca7efd32532e1709dc7ce8abd5a1e84",
+    "easylist_adult/adult_allowlist_popup.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "easyprivacy/easyprivacy_allowlist.txt": "8896840582956ba7295395a128b3af8f8d59e6b94225ede0e59a4610cfdf2d89",
+    "easyprivacy/easyprivacy_allowlist_international.txt": "cc61cad1c857763a015038632e3a961953ec41d7128f024f2504aae1884863b7",
+    "easylist/easylist_specific_block.txt": "6737f9135bac6e43849473f1bd714b957fc77c7262a981cbceef1cda68fadf7c",
+    "easylist_adult/adult_specific_block.txt": "4333cf0b450ccb37c6153d15d7ea78a63b5178461707fa219d7cf6bed3028034",
+    "easyprivacy/easyprivacy_specific_abp.txt": "1e7383786e9a29b4a13dfc39c25805c5dc010ec7dd4a6591be85bd076976f7e4",
+    "easyprivacy/easyprivacy_specific_uBO.txt": "782e336547e95597790c7d3f751f9e25776e4adc4eab608868d448f924b7890e"
+  },
+  "categories": {
+    "ads": {
+      "sources": ["easylist/easylist_adservers.txt"],
+      "hosts": [
+        "ad.doubleclick.net", "ads.pubmatic.com", "ads.rubiconproject.com", "banners.adform.net",
+        "fastlane.rubiconproject.com", "ib.adnxs.com", "image2.pubmatic.com", "paid.outbrain.com",
+        "secure.adnxs.com", "u.openx.net"
+      ]
+    },
+    "trackers": {
+      "sources": ["easyprivacy/easyprivacy_trackingservers_general.txt", "easyprivacy/easyprivacy_trackingservers_thirdparty.txt"],
+      "hosts": [
+        "api-js.mixpanel.com", "api.mixpanel.com", "b.scorecardresearch.com", "bam-cell.nr-data.net",
+        "bam.nr-data.net", "c.clarity.ms", "config.parsely.com", "dpm.demdex.net", "in.hotjar.com",
+        "ping.chartbeat.net", "sb.scorecardresearch.com", "script.hotjar.com", "static.chartbeat.com",
+        "static.hotjar.com", "www.clarity.ms"
+      ]
+    }
+  },
+  "exceptions": [
+    "easylist/easylist_allowlist.txt", "easylist/easylist_allowlist_dimensions.txt",
+    "easylist/easylist_allowlist_general_hide.txt", "easylist/easylist_allowlist_popup.txt",
+    "easylist_adult/adult_allowlist.txt", "easylist_adult/adult_allowlist_popup.txt",
+    "easyprivacy/easyprivacy_allowlist.txt", "easyprivacy/easyprivacy_allowlist_international.txt",
+    "easylist/easylist_specific_block.txt", "easylist_adult/adult_specific_block.txt",
+    "easyprivacy/easyprivacy_specific_abp.txt", "easyprivacy/easyprivacy_specific_uBO.txt"
+  ]
+}

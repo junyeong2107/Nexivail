@@ -354,6 +354,67 @@
       }
     }
   },
+  "filteringTitle": {
+    "message": "광고 및 추적기 차단"
+  },
+  "filteringAds": {
+    "message": "광고 차단"
+  },
+  "filteringTrackers": {
+    "message": "추적기 차단"
+  },
+  "filteringSites": {
+    "message": "광고·추적기 필터링 예외 사이트"
+  },
+  "filteringSitesNote": {
+    "message": "사이트 호스트를 한 줄에 하나씩 최대 50개 입력하세요. 요청을 시작한 사이트와 그 하위 도메인에 적용됩니다. 도메인 보호는 계속 적용됩니다."
+  },
+  "filteringScope": {
+    "message": "선별된 제3자 HTTP·HTTPS 요청을 대상으로 합니다. 페이지 요소, 동일 사이트 광고, 영상 내 광고, WebSocket은 적용 범위에서 제외됩니다."
+  },
+  "filteringSave": {
+    "message": "필터링 설정 저장"
+  },
+  "filtering_ready": {
+    "message": "필터링 설정이 적용되었습니다."
+  },
+  "filtering_updating": {
+    "message": "필터링 설정을 확인하고 적용하는 중입니다…"
+  },
+  "filtering_failed": {
+    "message": "필터링을 확인하거나 적용하지 못했습니다. 활성 규칙을 다시 확인하세요."
+  },
+  "filtering_needsRepair": {
+    "message": "저장된 필터링 설정을 복구해야 합니다. 값을 확인한 뒤 다시 저장하세요."
+  },
+  "filteringNone": {
+    "message": "없음"
+  },
+  "filteringUnknown": {
+    "message": "활성 규칙 세트를 확인할 수 없습니다."
+  },
+  "filteringSeparator": {
+    "message": ", "
+  },
+  "filteringSaveError": {
+    "message": "설정을 저장하지 못했습니다. 사이트 호스트를 확인하고 다시 시도하세요."
+  },
+  "filteringActive": {
+    "message": "활성 규칙 세트: $VALUE$",
+    "placeholders": {
+      "VALUE": {
+        "content": "$1"
+      }
+    }
+  },
+  "filteringVersion": {
+    "message": "필터 데이터: EasyList 및 EasyPrivacy $VALUE$",
+    "placeholders": {
+      "VALUE": {
+        "content": "$1"
+      }
+    }
+  },
   "evidence_unusualPunctuation": {
     "message": "+$POINTS$점 · 호스트에 하이픈이 많거나 인증·복구·결제 문맥과 함께 경로에 특수문자가 많이 나타납니다.",
     "placeholders": {

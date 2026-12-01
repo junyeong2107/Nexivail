@@ -1,9 +1,11 @@
 import { inspectActiveTab } from './inspection.mjs'
 import { createRuleManager } from './rule-manager.mjs'
-import { createSettingsStore, PROTECTION_AWAITING_LISTS_KEY, PROTECTION_ENABLED_KEY } from '../storage/settings.mjs'
+import { createFilteringManager } from './filtering-manager.mjs'
+import { createSettingsStore, FILTERING_SETTINGS_KEY, PROTECTION_AWAITING_LISTS_KEY, PROTECTION_ENABLED_KEY } from '../storage/settings.mjs'
 
 const settings = createSettingsStore(chrome.storage.local)
 const protection = createRuleManager(chrome.declarativeNetRequest, settings)
+const filtering = createFilteringManager(chrome.declarativeNetRequest, settings)
 const popupUrl = chrome.runtime.getURL('popup/index.html')
 const handlers = {
   inspect: message => inspectActiveTab(chrome.tabs, settings, {
@@ -13,7 +15,18 @@ const handlers = {
   setHostSignals: message => settings.setHostSignals(message.value),
   setDomainLists: message => protection.setDomainLists(message.value),
   setProtectionEnabled: message => protection.setEnabled(message.value),
-  refreshProtection: () => protection.refresh()
+  refreshProtection: () => protection.refresh(),
+  getFilteringStatus: async message => {
+    const status = filtering.getStatus(message.includeExceptions === true)
+    if (status.requested || status.state !== 'updating') return status
+    await filtering.initialize()
+    return filtering.getStatus(message.includeExceptions === true)
+  },
+  setFilteringSettings: message => filtering.save(message.value),
+  refreshFiltering: async message => {
+    await filtering.refresh()
+    return filtering.getStatus(message.includeExceptions === true)
+  }
 }
 
 // Worker가 중지 후 다시 시작되어도 이벤트를 받을 수 있도록 최상위에서 등록한다.
@@ -23,9 +36,15 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (listsChanged) settings.invalidateDomainLists()
   if (listsChanged || Object.hasOwn(changes, PROTECTION_ENABLED_KEY) ||
       Object.hasOwn(changes, PROTECTION_AWAITING_LISTS_KEY)) void protection.settingsChanged()
+  if (Object.hasOwn(changes, FILTERING_SETTINGS_KEY)) void filtering.settingsChanged()
 })
-chrome.runtime.onInstalled.addListener(() => { void protection.initialize() })
-chrome.runtime.onStartup.addListener(() => { void protection.initialize() })
+function initialize(refreshFiltering = false) {
+  void protection.initialize()
+  if (refreshFiltering) void filtering.refresh()
+  else void filtering.initialize()
+}
+chrome.runtime.onInstalled.addListener(() => initialize(true))
+chrome.runtime.onStartup.addListener(() => initialize())
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender?.id !== chrome.runtime.id || sender.url !== popupUrl) return
@@ -44,4 +63,4 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 })
 
 // 이벤트가 중단된 직후 다시 깨어나도 저장 의도와 실제 브라우저 규칙을 확인한다.
-void protection.initialize()
+initialize()

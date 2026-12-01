@@ -159,7 +159,10 @@ test('worker only accepts expected popup messages and keeps browser errors priva
       onStartup: { addListener(callback) { startupListener = callback } },
       onMessage: { addListener(callback) { listener = callback } }
     },
-    declarativeNetRequest: { async getDynamicRules() { ruleReads++; return [] } },
+    declarativeNetRequest: {
+      async getEnabledRulesets() { return [] },
+      async getDynamicRules(filter) { if (!filter) ruleReads++; return [] }
+    },
     storage: {
       local: {
         async get() {
@@ -188,6 +191,9 @@ test('worker only accepts expected popup messages and keeps browser errors priva
     assert.equal(listener({ type: 'setHostSignals', value: true }, sender, unexpectedResponse), undefined)
     assert.equal(listener({ type: 'setProtectionEnabled', value: true }, sender, unexpectedResponse), undefined)
     assert.equal(listener({ type: 'refreshProtection' }, sender, unexpectedResponse), undefined)
+    assert.equal(listener({ type: 'getFilteringStatus' }, sender, unexpectedResponse), undefined)
+    assert.equal(listener({ type: 'setFilteringSettings', value: {} }, sender, unexpectedResponse), undefined)
+    assert.equal(listener({ type: 'refreshFiltering' }, sender, unexpectedResponse), undefined)
   }
   const sender = { id, url }
   for (const type of [null, 'constructor', ['setHostSignals'], { toString: null, valueOf: null }]) {

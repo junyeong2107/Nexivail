@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Nexivail",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "minimum_chrome_version": "123",
@@ -12,6 +12,12 @@
   "background": {
     "service_worker": "background/worker.mjs",
     "type": "module"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "nexivail_ads", "enabled": false, "path": "rules/ads-rules.json" },
+      { "id": "nexivail_trackers", "enabled": false, "path": "rules/tracker-rules.json" }
+    ]
   },
   "action": {
     "default_title": "Nexivail",

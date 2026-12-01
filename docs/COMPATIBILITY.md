@@ -1,6 +1,6 @@
 # 호환성
 
-최소 지원 버전은 **Chrome 123**이다. 이는 확장 실행 하한이며, 일상 사용에는 보안 지원이 제공되는 최신 Chrome을 사용한다. Chrome for Testing 123.0.6312.122와 설치된 Chrome 158.0.8127.37에서 압축 해제 확장을 확인했다.
+최소 지원 버전은 **Chrome 123**이다. 이는 확장 실행 하한이며, 일상 사용에는 보안 지원이 제공되는 최신 Chrome을 사용한다. Phase 3.2는 Chrome for Testing 123.0.6312.122와 설치된 Chrome 158.0.8127.89에서 검증했다.
 
 | 사용 기술 | 지원과 판단 |
 | --- | --- |
@@ -10,6 +10,7 @@
 | `chrome.runtime.sendMessage()` 및 `onMessage` | 확장 컨텍스트 송신 Promise는 Chrome 99 이상이다. 수신부는 `sendResponse()`와 리터럴 `return true`를 사용한다. Chrome 148 이후 `browser` 네임스페이스와 리스너 Promise가 제공되지만 후자는 순차 배포가 명시되어 있다. `chrome`과 기존 비동기 응답 방식은 계속 지원된다. [Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/messaging) · [Runtime API](https://developer.chrome.com/docs/extensions/reference/api/runtime) · [browser 전환](https://developer.chrome.com/docs/extensions/develop/concepts/browser-namespace) |
 | 동적 DNR 규칙 | `getDynamicRules`와 `updateDynamicRules`의 Promise는 Chrome 91 이상이다. RE2 검증용 `isRegexSupported`는 Chrome 87, Promise는 91 이상이다. 차단처럼 안전한 동적 규칙의 한도는 Chrome 121부터 30,000개이며 regex 규칙은 1,000개까지다. Chrome 123에서 규칙 설치와 실제 차단을 확인했다. [DNR API](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest) |
 | DNR 조건 | 긴 호스트 조건에 사용하는 `requestDomains`는 Chrome 101 이상이다. `RuleCondition.responseHeaders`는 Chrome 128 이상, `topDomains`는 Chrome 145 이상이므로 3.1에서 사용하지 않는다. 최소 지원 버전은 123이다. [DNR RuleCondition](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest#type-RuleCondition) |
+| 정적 DNR 규칙과 사이트 예외 | Chrome 123에서 `rule_resources`, `getEnabledRulesets()`, `updateEnabledRulesets()`, `getAvailableStaticRuleCount()`와 ID로 필터링한 `getDynamicRules({ruleIds})`를 실행했다. `requestDomains`, `initiatorDomains`, `excludedInitiatorDomains`는 Chrome 101 이상이다. Chrome 120 이상에서는 정적 규칙 세트 최대 100개 선언 및 50개 활성화, 정적 규칙 30,000개 보장이 적용된다. 추가 가용량은 브라우저 상태에 따라 달라진다. [DNR API 및 한도](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest) |
 | JavaScript 및 DOM | `Object.hasOwn`은 Chrome 93 이상이다. `URL`, `normalize`, Unicode 속성 정규식, `replaceAll`, 옵셔널 체이닝, `textContent`, `replaceChildren`과 `i18n`을 쓰는 팝업·Worker 경로는 Chrome 123 실환경에서 확인했다. [Object.hasOwn 호환성 데이터](https://web-platform-dx.github.io/web-features-explorer/features/object-hasown/) · [i18n](https://developer.chrome.com/docs/extensions/reference/api/i18n) |
 | 팝업 스타일 | `color-scheme`과 `light-dark()`를 사용한다. 최종 하한은 `light-dark()`를 지원하는 Chrome 123으로 정했고 Manifest에 명시했다. Chrome 123에서 기능 지원과 실제 팝업 스타일 적용을 확인했다. [Chrome 123](https://developer.chrome.com/blog/new-in-chrome-123) · [Manifest의 지원 버전](https://developer.chrome.com/docs/extensions/reference/manifest/minimum-chrome-version) |
 
@@ -18,5 +19,7 @@
 DNR의 `resourceTypes`는 요청의 종류를, `regexFilter`는 요청 URL을 검사한다. 종류 열거에 `websocket`이 포함되어 있지만 규칙은 `http://` 또는 `https://`로 시작하는 URL에만 일치한다. `ws://` 및 `wss://`는 Phase 3.1 보호 범위 밖이다. HTTP·HTTPS에서는 정확 호스트, 포트, 끝점, IDN, IPv4·IPv6 및 하위 도메인 구분이 유지된다. [DNR 리소스 유형과 조건](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest#type-ResourceType)
 
 Chrome 123에서는 실제 팝업·메시지·Storage에 합성 탭 데이터를 공급했다. Chrome 158에서는 같은 회귀 경로와 루프백 활성 탭 동작, Worker 중지 후 재시작 경로를 분리해서 확인했다. 공개 사이트, 다른 확장과의 동시 사용, 스토어 설치 패키지는 이번에 검증하지 않았다.
+
+Phase 3.2에서는 배포 호스트명을 루프백으로 매핑해 HTTP·HTTPS 차단과 WS/WSS 통과를 확인했다. 광고·추적기 세트 동작은 제3자 요청 및 지정 유형으로 제한한다. Chrome 및 다른 확장 프로그램의 독립 정책은 실제 요청 결과에 영향을 줄 수 있다. [Phase 3.2 브라우저 시험](PHASE_3_2_REPORT.md)
 
 로컬 IntelliJ IDEA의 JDK 21 설정은 유지했다. 개발·테스트는 Node.js 24.23.0 LTS가 기본이며 26.14.0 LTS에서도 검증했다. Node는 브라우저 런타임이나 배포 ZIP의 의존성이 아니다. [Node.js 릴리스 정책](https://nodejs.org/en/about/previous-releases)

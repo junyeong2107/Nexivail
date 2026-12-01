@@ -44,12 +44,12 @@ function normalizeListHost(input) {
   return parsed.hostname
 }
 
-export function normalizeDomainList(text) {
-  if (typeof text !== 'string' || text.length > MAX_DOMAIN_LIST_LENGTH) throw new TypeError('Invalid domain list')
+export function normalizeDomainList(text, limit = MAX_LIST_ENTRIES) {
+  if (typeof text !== 'string' || text.length > limit * (MAX_HOST_LENGTH + 3)) throw new TypeError('Invalid domain list')
   const lines = []
   // 빈 줄 배열을 만들지 않고 유효성 검사 전 최대 항목 수부터 확인한다.
   for (const [line] of text.matchAll(/\S[^\r\n]*/g)) {
-    if (lines.length === MAX_LIST_ENTRIES) throw new TypeError('Too many domains')
+    if (lines.length === limit) throw new TypeError('Too many domains')
     lines.push(line.trimEnd())
   }
 

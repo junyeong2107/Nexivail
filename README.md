@@ -1,6 +1,6 @@
 # Nexivail
 
-Nexivail은 현재 탭 주소를 검사하고 사용자가 선택한 호스트의 HTTP·HTTPS 요청을 차단하는 Chrome Manifest V3 확장 프로그램이다. 검사 결과와 설정은 Chrome의 한국어 또는 영어 UI 언어에 맞춰 표시한다. 다른 언어에서는 영어가 기본이다. 광고·추적기 차단 데이터, 제3자 요청 분석, 개인정보 유출 경고와 보안 활동 기록은 후속 범위다.
+Nexivail은 현재 탭 주소를 검사하고 사용자가 선택한 호스트의 HTTP·HTTPS 요청을 차단하는 Chrome Manifest V3 확장 프로그램이다. 선택 설정으로 일부 제3자 광고·추적기 요청도 차단한다. 검사 결과와 설정은 Chrome의 한국어 또는 영어 UI 언어에 맞춰 표시한다. 다른 언어에서는 영어가 기본이다. 개인정보 유출 감시, 다운로드 검사와 보안 활동 기록은 후속 범위다.
 
 ## IntelliJ IDEA에서 열고 Chrome에 설치하기
 
@@ -56,10 +56,18 @@ HTTP와 HTTPS는 연결 방식으로 따로 표시한다. 인증 관련 단어, 
 
 팝업은 설정 갱신 중, 적용 실패, 데이터 손상을 구분한다. Chrome이 정규식 조건을 지원하지 않을 때는 수정할 호스트를 표시하고 이전 규칙이 유지된다. 목록을 다시 저장하거나 **규칙 다시 확인**으로 적용 여부를 확인할 수 있다. 등록 규칙 수는 차단된 요청 수와 별개의 값이다. [규칙 설계 및 검증](docs/PHASE_3_1_REPORT.md)
 
+## 광고 및 추적기 차단
+
+팝업에서 **광고 차단**과 **추적기 차단**을 각각 선택하고 **필터링 설정 저장**을 누른다. 새 설치와 0.3.1에서 업데이트한 프로필에서는 둘 다 꺼져 있다. 현재 실제 활성 규칙 세트, 데이터 버전 및 적용 오류는 URL 분석과 별도로 표시한다.
+
+두 기능의 공통 예외는 사이트 호스트를 한 줄에 하나씩 최대 50개 저장한다. 요청 대상과 관계없이 요청을 시작한 예외 사이트와 그 하위 도메인의 광고·추적기 필터링에 적용된다. 기존 실시간 도메인 보호는 계속 적용된다. 사이트 예외는 DNS 호스트 및 `localhost`를 받는다.
+
+선별된 제3자 HTTP·HTTPS 광고 스크립트·이미지·프레임·XHR/Fetch와 추적 스크립트·픽셀·XHR/Fetch·비콘만 대상으로 한다. 동일 사이트 광고, 영상 내 광고, CSS와 DOM 조작, WebSocket은 범위 밖이다. 차단 횟수는 제공하지 않는다. [데이터 출처 및 라이선스](docs/FILTER_DATA.md) · [구현 및 실제 요청 검증](docs/PHASE_3_2_REPORT.md)
+
 ## 권한 및 데이터 처리
 
 - `activeTab`은 사용자가 확장을 실행한 탭의 주소를 일시적으로 읽는 데 사용한다.
-- `storage`는 호스트 의심 신호 표시, 보호 사용 여부, 차단·예외 호스트를 해당 프로필의 `chrome.storage.local`에 저장하는 데 사용한다.
+- `storage`는 호스트 의심 신호 표시, 보호 사용 여부, 차단·예외 호스트, 광고·추적기 설정과 사이트 예외를 해당 프로필의 `chrome.storage.local`에 저장하는 데 사용한다.
 - `declarativeNetRequest`는 브라우저 차단 규칙을 등록한다. Chrome은 **모든 페이지의 콘텐츠 차단**을 권한 경고로 표시할 수 있다. 확장이 모든 페이지 주소를 읽는 호스트 권한은 요청하지 않는다. [권한과 데이터 처리](docs/PERMISSIONS.md)
 - 주소는 브라우저 안에서 일시적으로 분석한다. 경로는 최대 4,096자까지 분석하며 쿼리와 프래그먼트의 내용은 검사하지 않는다. 전체 주소, 경로의 원문이나 복호화된 내용, 탭 기록, 인증 값은 팝업으로 전달하거나 저장·외부 전송하지 않는다. 서버, 유료 API, 외부 실행 코드가 없다.
 - 확장 페이지의 콘텐츠 보안 정책(CSP)은 로컬 스크립트만 허용하고 스크립트에서 시작하는 네트워크 연결과 기본 폼 제출을 제한한다. 도메인 목록은 확장 메시지를 통해 로컬 저장소에 기록한다.
@@ -86,20 +94,21 @@ node -e "require('node:http').createServer((req,res)=>res.end('Nexivail local te
 
 ## 출시
 
-웹 스토어 제출용 ZIP에는 아래 실행 파일만 포함한다. 저장소 루트에서 PowerShell로 실행한다.
+웹 스토어 제출용 ZIP에는 아래 실행 파일, 정적 규칙 및 라이선스 고지를 포함한다. 저장소 루트에서 PowerShell로 실행한다.
 
 ```powershell
 New-Item -ItemType Directory -Path dist -Force | Out-Null
 tar.exe -a -cf dist/Nexivail.zip -C src manifest.json `
-  background/worker.mjs background/inspection.mjs background/rule-manager.mjs core/url-analyzer.mjs `
+  background/worker.mjs background/inspection.mjs background/rule-manager.mjs background/filtering-manager.mjs core/url-analyzer.mjs `
   core/domain-validator.mjs core/idn.mjs core/phishing-detector.mjs core/risk-engine.mjs rules/domain-catalog.mjs `
   core/domain-boundary.mjs core/url-structure.mjs rules/public-suffix-rules.mjs rules/risk-policy.mjs `
   core/rule-compiler.mjs rules/protection-policy.mjs storage/settings.mjs popup/index.html popup/popup.css popup/popup.mjs `
+  rules/filtering-policy.mjs rules/ads-rules.json rules/tracker-rules.json rules/filter-data-NOTICE.txt `
   _locales/en/messages.json _locales/ko/messages.json
 tar.exe -tf dist/Nexivail.zip
 ```
 
-목록에 파일 22개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. 번들 PSL 모듈에 MPL 2.0 고지가 포함된다. PSL 원본과 생성기는 저장소에서 확인할 수 있다. `.git/`, `.idea/`, 테스트, 프로젝트 문서, 폴더의 README는 로컬 개발용이다. 실행 파일이나 리소스를 추가할 때는 위 목록도 갱신한다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
+목록에 파일 27개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. PSL 모듈의 MPL 2.0 고지와 변환 필터 데이터의 CC BY-SA 3.0 고지를 포함한다. 두 데이터의 원본과 생성기는 저장소에서 확인할 수 있다. `.git/`, `.idea/`, 테스트, 프로젝트 문서, 원본 필터는 로컬 개발용이다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [필터 데이터 재현](docs/FILTER_DATA.md) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
 
 로컬 개발과 현재 기능의 운영에 별도 비용이 없다. Chrome 웹 스토어에서 처음 발행할 개발자 계정에는 일회성 등록비가 있다. [개발자 등록 안내](https://developer.chrome.com/docs/webstore/register)
 

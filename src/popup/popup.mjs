@@ -1,4 +1,5 @@
-import { MAX_DOMAIN_LIST_LENGTH } from '../core/domain-validator.mjs'
+import { MAX_DOMAIN_LIST_LENGTH, MAX_LIST_ENTRIES } from '../core/domain-validator.mjs'
+import { FILTER_EXCEPTION_LIMIT, FILTER_RULESETS } from '../rules/filtering-policy.mjs'
 
 const message = (key, substitutions) => chrome.i18n.getMessage(key, substitutions)
 const ui = {
@@ -17,6 +18,16 @@ const ui = {
   protectionData: document.querySelector('#protection-data'),
   protectionRetry: document.querySelector('#protection-retry'),
   protectionError: document.querySelector('#protection-error'),
+  filteringForm: document.querySelector('#filtering-form'),
+  filteringFields: document.querySelector('#filtering-fields'),
+  filteringState: document.querySelector('#filtering-state'),
+  filteringActive: document.querySelector('#filtering-active'),
+  filteringVersion: document.querySelector('#filtering-version'),
+  filteringRetry: document.querySelector('#filtering-retry'),
+  filteringSites: document.querySelector('#filtering-sites'),
+  filteringError: document.querySelector('#filtering-error'),
+  adFilter: document.querySelector('#ad-filter'),
+  trackerFilter: document.querySelector('#tracker-filter'),
   risk: document.querySelector('#risk'),
   riskLevel: document.querySelector('#risk-level'),
   riskScore: document.querySelector('#risk-score'),
@@ -36,6 +47,7 @@ const ui = {
 document.documentElement.lang = message('@@ui_locale').replaceAll('_', '-')
 ui.blockedDomains.maxLength = MAX_DOMAIN_LIST_LENGTH
 ui.exceptionDomains.maxLength = MAX_DOMAIN_LIST_LENGTH
+ui.filteringSites.maxLength = MAX_DOMAIN_LIST_LENGTH / MAX_LIST_ENTRIES * FILTER_EXCEPTION_LIMIT
 for (const element of document.querySelectorAll('[data-i18n]')) {
   element.textContent = message(element.dataset.i18n)
 }
@@ -53,6 +65,7 @@ const signalMessages = {
 let savedHostSignals
 let loadedDomainLists = false
 let protectionLoaded = false
+let filteringLoaded = false
 
 async function request(type, payload = {}) {
   const response = await chrome.runtime.sendMessage({ type, ...payload })
@@ -66,6 +79,43 @@ function setBusy(busy) {
   ui.domainFields.disabled = busy || !loadedDomainLists
   ui.protectionEnabled.disabled = busy || !protectionLoaded
   ui.protectionRetry.disabled = busy
+  ui.filteringFields.disabled = busy || !filteringLoaded
+  ui.filteringRetry.disabled = busy
+}
+
+function renderFiltering({ state, enabled, dataVersion, requested }, fill) {
+  ui.filteringState.textContent = message(`filtering_${state}`)
+  const active = []
+  if (enabled?.includes(FILTER_RULESETS.ads)) active.push(message('filteringAds'))
+  if (enabled?.includes(FILTER_RULESETS.trackers)) active.push(message('filteringTrackers'))
+  ui.filteringActive.textContent = enabled
+    ? message('filteringActive', active.join(message('filteringSeparator')) || message('filteringNone'))
+    : message('filteringUnknown')
+  ui.filteringVersion.hidden = !dataVersion
+  if (dataVersion) ui.filteringVersion.textContent = message('filteringVersion', dataVersion)
+  ui.filteringRetry.hidden = state === 'ready'
+
+  // 다시 확인하거나 오류가 발생해도 입력 중인 사이트 목록을 덮어쓰지 않는다.
+  if (fill && requested?.exceptions) {
+    ui.adFilter.checked = requested.adBlockingEnabled
+    ui.trackerFilter.checked = requested.trackerBlockingEnabled
+    ui.filteringSites.value = requested.exceptions.join('\n')
+    filteringLoaded = true
+  }
+}
+
+async function checkFiltering(type = 'getFilteringStatus', payload = {}) {
+  try {
+    const status = await request(type, payload)
+    renderFiltering(status, !filteringLoaded || type === 'setFilteringSettings')
+  } catch {
+    if (type === 'setFilteringSettings') {
+      ui.filteringError.hidden = false
+      ui.filteringError.textContent = message('filteringSaveError')
+    } else {
+      renderFiltering({ state: 'failed', enabled: null }, false)
+    }
+  }
 }
 
 function renderProtection(protection) {
@@ -195,7 +245,7 @@ async function inspect() {
 async function refresh() {
   setBusy(true)
   ui.settingsError.hidden = true
-  await inspect()
+  await Promise.all([inspect(), checkFiltering('getFilteringStatus', { includeExceptions: !filteringLoaded })])
   setBusy(false)
 }
 
@@ -217,6 +267,24 @@ async function changeProtection(type, payload) {
 ui.protectionEnabled.addEventListener('change', () =>
   changeProtection('setProtectionEnabled', { value: ui.protectionEnabled.checked }))
 ui.protectionRetry.addEventListener('click', () => changeProtection('refreshProtection'))
+ui.filteringRetry.addEventListener('click', async () => {
+  setBusy(true)
+  ui.filteringError.hidden = true
+  ui.filteringState.textContent = message('filtering_updating')
+  await checkFiltering('refreshFiltering', { includeExceptions: !filteringLoaded })
+  setBusy(false)
+})
+ui.filteringForm.addEventListener('submit', async event => {
+  event.preventDefault()
+  setBusy(true)
+  ui.filteringError.hidden = true
+  await checkFiltering('setFilteringSettings', { value: {
+    adBlockingEnabled: ui.adFilter.checked,
+    trackerBlockingEnabled: ui.trackerFilter.checked,
+    exceptions: ui.filteringSites.value
+  } })
+  setBusy(false)
+})
 ui.refresh.addEventListener('click', refresh)
 ui.domainLists.addEventListener('submit', async event => {
   event.preventDefault()

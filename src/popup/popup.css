@@ -51,3 +51,5 @@ textarea { box-sizing: border-box; width: 100%; resize: vertical; font: inherit;
 #registered-domain { overflow-wrap: anywhere; }
 #unchecked-items { color: var(--muted); font-size: .9rem; }
 #domain-lists-status:not(:empty) { margin: 8px 0 0; }
+#filtering-retry, #filtering-error { margin-top: 8px; }
+#filtering-error { color: var(--warning); }

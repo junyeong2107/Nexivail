@@ -1,0 +1,14 @@
+EasyList and EasyPrivacy filter data
+Copyright The EasyList authors (https://easylist.to/)
+Upstream: https://github.com/easylist/easylist/tree/6f38cfc5a5b530ffbf8804a40df50804191e6390
+Upstream licence offer: https://easylist.to/pages/licence.html
+
+ads-rules.json and tracker-rules.json are modified adaptations distributed
+under Creative Commons Attribution-ShareAlike 3.0 Unported:
+https://creativecommons.org/licenses/by-sa/3.0/legalcode
+
+Nexivail selected and narrowed a subset of domain branches and network
+resource types, grouped the filters, and translated or conservatively
+broadened applicable exceptions. The files are Chrome DNR rules.
+Source files, SHA-256 values, and reproduction instructions:
+https://github.com/junyeong2107/Nexivail/blob/main/docs/FILTER_DATA.md

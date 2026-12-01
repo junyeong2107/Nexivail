@@ -354,6 +354,67 @@
       }
     }
   },
+  "filteringTitle": {
+    "message": "Ad and tracker blocking"
+  },
+  "filteringAds": {
+    "message": "Block ads"
+  },
+  "filteringTrackers": {
+    "message": "Block trackers"
+  },
+  "filteringSites": {
+    "message": "Sites excluded from ad and tracker filtering"
+  },
+  "filteringSitesNote": {
+    "message": "Enter up to 50 site hostnames, one per line. Includes subdomains of the site that started the request. Domain protection still applies."
+  },
+  "filteringScope": {
+    "message": "Covers selected third-party HTTP and HTTPS endpoints. Page elements, same-site and in-video ads, and WebSocket traffic are outside this coverage."
+  },
+  "filteringSave": {
+    "message": "Save filtering settings"
+  },
+  "filtering_ready": {
+    "message": "Filtering settings applied."
+  },
+  "filtering_updating": {
+    "message": "Checking and applying filtering settings…"
+  },
+  "filtering_failed": {
+    "message": "Could not verify or apply filtering. Retry to check the active rules."
+  },
+  "filtering_needsRepair": {
+    "message": "Stored filtering settings need repair. Review and save them again."
+  },
+  "filteringNone": {
+    "message": "None"
+  },
+  "filteringUnknown": {
+    "message": "Active rulesets could not be verified."
+  },
+  "filteringSeparator": {
+    "message": ", "
+  },
+  "filteringSaveError": {
+    "message": "Could not save settings. Check the site hostnames and try again."
+  },
+  "filteringActive": {
+    "message": "Active rulesets: $VALUE$",
+    "placeholders": {
+      "VALUE": {
+        "content": "$1"
+      }
+    }
+  },
+  "filteringVersion": {
+    "message": "Filter data: EasyList and EasyPrivacy $VALUE$",
+    "placeholders": {
+      "VALUE": {
+        "content": "$1"
+      }
+    }
+  },
   "evidence_unusualPunctuation": {
     "message": "+$POINTS$ · The host has repeated hyphens, or the path has many separators alongside authentication, recovery or payment wording.",
     "placeholders": {

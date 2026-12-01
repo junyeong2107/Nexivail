@@ -7,6 +7,7 @@
 | CI | 공식 GitHub Actions checkout v7.0.1과 setup-node v7.1.0을 커밋 SHA로 고정했다. 읽기 전용 권한으로 `npm test`를 실행한다. npm 패키지 설치는 필요 없다. [checkout](https://github.com/actions/checkout/releases/tag/v7.0.1) · [setup-node](https://github.com/actions/setup-node/releases/tag/v7.1.0) |
 | PSL | 공식 2026-11-29 스냅샷의 ICANN·PRIVATE 규칙을 전처리하여 번들한다. MPL 2.0은 상업적 이용을 허용하며 해당 소스와 고지를 유지한다. [공식 배포](https://publicsuffix.org/list/) · [MPL 2.0](https://www.mozilla.org/MPL/2.0/) |
 | 알려진 위험 도메인 | 검증·라이선스가 확인된 위협 피드가 없어 배포 목록은 비어 있다. PSL은 도메인 경계 데이터다. |
+| EasyList·EasyPrivacy | 공식 Git 스냅샷의 제한된 네트워크 부분집합을 CC BY-SA 3.0으로 제공한다. 고지와 원본 파일 해시를 보존하며 변환은 배포 준비에서만 실행한다. [출처와 재현 절차](FILTER_DATA.md) |
 
 ## PSL 전처리
 

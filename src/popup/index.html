@@ -52,6 +52,27 @@
         <button id="protection-retry" type="button" data-i18n="protectionRetry" hidden></button>
         <p id="protection-error" role="alert" hidden></p>
       </section>
+      <section aria-labelledby="filtering-title">
+        <h2 id="filtering-title" data-i18n="filteringTitle"></h2>
+        <div role="status">
+          <p id="filtering-state" data-i18n="filtering_updating"></p>
+          <p id="filtering-active"></p>
+          <p id="filtering-version" class="hint" hidden></p>
+        </div>
+        <p class="hint" data-i18n="filteringScope"></p>
+        <form id="filtering-form">
+          <fieldset id="filtering-fields" disabled>
+            <label><input id="ad-filter" type="checkbox"><span data-i18n="filteringAds"></span></label>
+            <label><input id="tracker-filter" type="checkbox"><span data-i18n="filteringTrackers"></span></label>
+            <label for="filtering-sites" data-i18n="filteringSites"></label>
+            <textarea id="filtering-sites" rows="2" spellcheck="false" aria-describedby="filtering-sites-note"></textarea>
+            <p id="filtering-sites-note" class="hint" data-i18n="filteringSitesNote"></p>
+            <button type="submit" data-i18n="filteringSave"></button>
+          </fieldset>
+        </form>
+        <button id="filtering-retry" type="button" data-i18n="protectionRetry" hidden></button>
+        <p id="filtering-error" role="alert" hidden></p>
+      </section>
       <section class="settings" aria-labelledby="settings-title">
         <h2 id="settings-title" data-i18n="settingsTitle"></h2>
         <label>
