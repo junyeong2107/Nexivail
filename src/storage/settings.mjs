@@ -1,16 +1,7 @@
-import { normalizeDomainList } from '../core/domain-validator.mjs'
+import { MAX_LIST_ENTRIES, normalizeDomainEntries, normalizeDomainList } from '../core/domain-validator.mjs'
 
 const HOST_SIGNALS_KEY = 'showHostSignals'
 const DOMAIN_LISTS_KEY = 'domainLists'
-
-function readStoredList(value) {
-  if (!Array.isArray(value) || !value.every(entry => typeof entry === 'string')) return []
-  try {
-    return normalizeDomainList(value.join('\n'))
-  } catch {
-    return []
-  }
-}
 
 export function createSettingsStore(area) {
   return {
@@ -27,9 +18,14 @@ export function createSettingsStore(area) {
     async getDomainLists() {
       const result = await area.get(DOMAIN_LISTS_KEY)
       const lists = result[DOMAIN_LISTS_KEY]
+      const blocked = normalizeDomainEntries(lists?.blockedDomains, MAX_LIST_ENTRIES)
+      const exceptions = normalizeDomainEntries(lists?.exceptionDomains, MAX_LIST_ENTRIES)
+      const invalidContainer = lists !== undefined &&
+        (lists === null || typeof lists !== 'object' || Array.isArray(lists))
       return {
-        blockedDomains: readStoredList(lists?.blockedDomains),
-        exceptionDomains: readStoredList(lists?.exceptionDomains)
+        blockedDomains: [...blocked.domains],
+        exceptionDomains: [...exceptions.domains],
+        ...(invalidContainer || blocked.partial || exceptions.partial ? { userListsPartial: true } : {})
       }
     },
     async setDomainLists(values) {

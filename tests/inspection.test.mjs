@@ -65,7 +65,11 @@ test('inspection queries the active tab and applies local settings', async () =>
   }
   assert.deepEqual(await inspectActiveTab(tabs, settings), {
     result: { status: 'ok', hostname: '127.0.0.1', scheme: 'http', signals: ['http'] },
-    risk: { status: 'ok', hostname: '127.0.0.1', score: 0, evidence: [], listMatch: null },
+    risk: {
+      status: 'ok', completed: true, hostname: '127.0.0.1', registrableDomain: null,
+      score: 0, level: 'none', evidence: [], listMatch: null, knownListStatus: 'notConfigured',
+      notChecked: ['pageContent', 'knownRiskDomains']
+    },
     showHostSignals: false,
     domainLists
   })
@@ -112,7 +116,11 @@ test('navigation to a different pending URL withholds the previous page result',
     async getDomainLists() { return { blockedDomains: [], exceptionDomains: [] } }
   })
   assert.deepEqual(result, { status: 'unavailable' })
-  assert.deepEqual(risk, { status: 'unavailable' })
+  assert.deepEqual(risk, {
+    status: 'unavailable', completed: false, score: null, level: 'unavailable',
+    evidence: [], listMatch: null, knownListStatus: 'notChecked', registrableDomain: null,
+    notChecked: ['urlSignals', 'domainBoundary', 'userLists', 'knownRiskDomains', 'pageContent']
+  })
 })
 
 test('worker only accepts expected popup messages and keeps browser errors private', async t => {

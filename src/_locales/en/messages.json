@@ -190,5 +190,133 @@
   },
   "domainListsError": {
     "message": "Could not save the lists. Enter up to 200 hostnames per list, without paths, ports or wildcards."
+  },
+  "level_none": {
+    "message": "No unusual signals"
+  },
+  "level_low": {
+    "message": "Low risk"
+  },
+  "level_caution": {
+    "message": "Caution"
+  },
+  "level_high": {
+    "message": "High risk"
+  },
+  "level_unavailable": {
+    "message": "Inspection unavailable"
+  },
+  "registeredDomain": {
+    "message": "Registrable domain · $HOST$",
+    "placeholders": {
+      "HOST": {
+        "content": "$1"
+      }
+    }
+  },
+  "knownList_notConfigured": {
+    "message": "Known-risk list · No data configured"
+  },
+  "knownList_noMatch": {
+    "message": "Known-risk list · No exact match"
+  },
+  "knownList_matched": {
+    "message": "Known-risk list · Exact match"
+  },
+  "knownList_partial": {
+    "message": "Known-risk list · Some data could not be checked"
+  },
+  "urlChecksCompleted": {
+    "message": "URL rules checked. Items outside or unavailable to this check:"
+  },
+  "unchecked_pageContent": {
+    "message": "Page content, network requests and TLS certificates."
+  },
+  "unchecked_domainBoundary": {
+    "message": "Registrable domain boundary could not be determined."
+  },
+  "unchecked_pathScanLimit": {
+    "message": "Part of the path exceeded the scan limit."
+  },
+  "unchecked_userLists": {
+    "message": "Some saved list entries could not be checked."
+  },
+  "evidence_brandImitation_typo": {
+    "message": "+$POINTS$ · The registrable domain is one edit away from $BRAND$ and has authentication, recovery or payment context.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      },
+      "BRAND": {
+        "content": "$2"
+      }
+    }
+  },
+  "evidence_brandImitation_path": {
+    "message": "+$POINTS$ · The path begins with a $BRAND$ domain that differs from the actual host, alongside authentication, recovery or payment context.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      },
+      "BRAND": {
+        "content": "$2"
+      }
+    }
+  },
+  "evidence_longUrl": {
+    "message": "+$POINTS$ · The URL exceeds 2,048 characters.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_deepSubdomains": {
+    "message": "+$POINTS$ · At least four labels precede the registrable domain.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_nestedEncoding": {
+    "message": "+$POINTS$ · The path contains nested percent encoding.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_malformedEncoding": {
+    "message": "+$POINTS$ · Part of the path contains invalid percent encoding.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_encodedDelimiters": {
+    "message": "+$POINTS$ · The path contains multiple encoded URL separators.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_unusualPort": {
+    "message": "+$POINTS$ · The address uses a port outside the usual HTTP or HTTPS ports.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_unusualPunctuation": {
+    "message": "+$POINTS$ · The host has repeated hyphens, or the path has many separators alongside authentication, recovery or payment wording.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
   }
 }

@@ -18,6 +18,8 @@ Nexivail은 브라우저에서 현재 탭 주소를 검사하는 Chrome Manifest
 | HTTP 주소 | URL의 스킴이 HTTP다. 암호화되지 않는 연결임을 표시한다. |
 | 추가 URL 의심 신호 | 호스트가 IP 주소 또는 퓨니코드 형식이거나 주소의 호스트 앞에 사용자 정보 필드가 있다. 정상 사이트에도 나타날 수 있다. |
 | 주소 없음·미지원·오류 | 주소 권한이 없거나 다른 주소로 이동 중인 경우, 브라우저 내부 페이지, 미지원 스킴, API 오류 등으로 분석 결과를 표시할 수 없다. 탐색이 끝난 후 다시 검사할 수 있다. |
+| 위험 수준 | 규칙 점수에 따라 특이 신호 없음(0), 낮은 위험(1~19), 주의 필요(20~59), 높은 위험(60 이상)으로 표시한다. URL 검사 자체가 불가능한 경우에는 검사 불가를 표시한다. |
+| 검사 범위 | URL 규칙 검사 여부와 확인하지 못한 항목을 구분한다. 등록 가능 도메인 경계와 알려진 위험 목록의 상태도 표시한다. |
 
 **호스트 의심 신호 표시**를 끄면 기존 IP 주소 및 퓨니코드 안내 항목을 숨긴다. 위험 점수는 같은 규칙으로 계속 계산한다. 설정은 동일 Chrome 프로필에서 유지된다.
 
@@ -29,22 +31,26 @@ HTTP와 HTTPS는 연결 방식으로 따로 표시한다. 인증 관련 단어, 
 | --- | --- |
 | +20 | URL 호스트 앞에 사용자 정보 필드가 있음 |
 | +15 | 일반적인 로컬 범위 밖의 IPv4 또는 IPv6 주소를 직접 사용 |
-| +45 | 보호 도메인 밖에서 Google, Microsoft, PayPal, GitHub를 사칭할 수 있는 형태가 발견됨 |
+| +45 | 보호 도메인 밖에서 Google, Microsoft, PayPal, GitHub 또는 KB국민은행 사칭을 의심할 수 있는 호스트 형태가 발견됨 |
+| +30 / +25 | 등록 가능 도메인의 브랜드 철자가 한 글자 다름(+30), 또는 실제 호스트와 다른 공식 도메인이 경로 앞에 등장(+25). 두 경우 모두 인증·복구·결제 문맥이 필요함 |
 | +12 | 같은 라벨에서 라틴·키릴·그리스 문자 중 여러 체계 사용. 브랜드 사칭 점수가 적용되면 중복 계산하지 않음 |
-| +10 | 호스트에 인증 관련 단어가 있고, 라벨이 6개 이상이거나 해당 라벨에 하이픈으로 구분된 부분이 3개 이상임 |
-| +15 | 호스트 또는 URL 경로의 인증 관련 단어가 사용자 정보, IP 주소, 브랜드 또는 문자 혼합 신호와 동반됨 |
+| +10 / +5 | 인증 문맥과 깊이나 하이픈이 결합한 호스트(+10), 깊은 하위 도메인이나 과도한 특수문자(+5). 구조 근거는 하나만 집계 |
+| +15 | 호스트 또는 경로의 인증·복구·결제 문맥이 사용자 정보, 비로컬 IP, 유니코드·공식 도메인 삽입 사칭 또는 문자 혼합 신호와 동반됨. 인증 문맥을 전제로 한 사칭 점수에는 동일 문맥을 다시 더하지 않음 |
+| +10 / +6 | 중첩 퍼센트 인코딩(+10), 잘못된 인코딩 또는 인코딩된 URL 구분자 과다(+6). 인코딩 근거는 하나만 집계 |
+| +8 | 스킴 기본 포트, HTTP 8080, HTTPS 8443 및 로컬 주소를 제외한 비표준 포트 |
+| +5 | 주소 길이 2,048자 초과 |
 
-브랜드 규칙은 공식 도메인을 정확히 일치하거나 점 경계로 끝나는 하위 도메인에서 예외로 처리한다. 보호 외부에서는 공식 도메인을 호스트 안에 삽입한 경우, 제한된 유사 문자 치환 결과가 일치한 경우, 또는 브랜드 이름과 인증 문맥이 함께 나타난 경우를 표시한다. 유니코드 유사 문자 범위는 일부 라틴·키릴·그리스 형태로 제한된다. [RFC 3492 Punycode](https://www.rfc-editor.org/rfc/rfc3492.html)
+브랜드 규칙은 등록된 공식 도메인과 그 정상 하위 도메인을 점 경계로 비교한다. 확인한 국가별 공식 도메인도 포함한다. 로컬 Public Suffix List의 ICANN·PRIVATE 규칙으로 등록 가능 도메인과 하위 라벨을 구분하며, 목록에 없는 접미사는 경계를 추정하지 않는다. Punycode와 국제화 도메인 자체에는 점수를 부여하지 않는다. 유사 문자 비교는 일부 라틴·키릴·그리스 형태로 제한된다. [Public Suffix List](https://publicsuffix.org/list/) · [RFC 3492 Punycode](https://www.rfc-editor.org/rfc/rfc3492.html)
 
 팝업의 **도메인 목록**에서 한 줄에 호스트 하나씩 입력한다. 대소문자, 끝점과 IDN 표기를 정규화하고 정확한 호스트만 일치시킨다. **예외 → 사용자 차단 → 알려진 위험 목록** 순서로 적용한다. 목록 결과는 점수와 함께 표시하며, 현재 단계의 차단 목록 기능은 팝업 경고까지 제공한다. 요청 차단은 로드맵의 후속 범위다.
 
-알려진 위험 목록을 대조하는 엔진은 구현되어 있다. 배포본의 목록은 비어 있고 테스트의 합성 도메인은 테스트 파일에만 있다. 추후 외부 목록을 추가할 때는 출처, 라이선스, 상업적 재배포 가능 여부를 먼저 확인한다.
+알려진 위험 목록을 대조하는 엔진은 구현되어 있다. 배포본의 목록이 비어 있는 상태는 팝업에 표시한다. 테스트의 합성 도메인은 테스트 파일에만 둔다. 추후 외부 위험 목록을 추가할 때는 출처, 라이선스, 정확성, 갱신 주기와 상업적 재배포 가능 여부를 먼저 확인한다.
 
 ## 권한 및 데이터 처리
 
 - `activeTab`은 사용자가 확장을 실행한 탭의 주소를 일시적으로 읽는 데 사용한다.
 - `storage`는 호스트 의심 신호 표시 설정과 사용자가 입력한 차단·예외 호스트를 해당 프로필의 `chrome.storage.local`에 저장하는 데 사용한다.
-- 주소는 브라우저 안에서 일시적으로 분석한다. 호스트와 결과만 팝업으로 전달하며 전체 주소, 탭 기록, 주소에 포함된 인증 값은 저장하거나 외부로 보내지 않는다. 서버, 유료 API, 외부 라이브러리 및 원격 실행 코드가 없다.
+- 주소는 브라우저 안에서 일시적으로 분석한다. 경로는 최대 4,096자까지 분석하며 쿼리와 프래그먼트의 내용은 검사하지 않는다. 전체 주소, 경로의 원문이나 복호화된 내용, 탭 기록, 인증 값은 팝업으로 전달하거나 저장·외부 전송하지 않는다. 서버, 유료 API, 외부 실행 코드가 없다.
 - 확장 페이지의 콘텐츠 보안 정책(CSP)은 로컬 스크립트만 허용하고 스크립트에서 시작하는 네트워크 연결과 기본 폼 제출을 제한한다. 도메인 목록은 확장 메시지를 통해 로컬 저장소에 기록한다.
 
 ## 테스트
@@ -62,7 +68,7 @@ node -e "require('node:http').createServer((req,res)=>res.end('Nexivail local te
 3. `chrome://extensions`에서 팝업을 열어 주소를 읽을 수 없거나 지원되지 않는 상태가 표시되는지 확인한다.
 4. 완료 후 테스트용 터미널에서 `Ctrl+C`로 종료한다.
 
-[아키텍처](docs/ARCHITECTURE.md) · [진행 현황과 테스트 결과](ROADMAP.md) · [1~3단계 검증 보고서](docs/VERIFICATION_REPORT.md)
+[아키텍처](docs/ARCHITECTURE.md) · [진행 현황](ROADMAP.md) · [Phase 2 완료 보고서](docs/PHASE_2_REPORT.md) · [1~3단계 이전 검증 기록](docs/VERIFICATION_REPORT.md)
 
 ## 출시
 
@@ -73,12 +79,13 @@ New-Item -ItemType Directory -Path dist -Force | Out-Null
 tar.exe -a -cf dist/Nexivail.zip -C src manifest.json `
   background/worker.mjs background/inspection.mjs core/url-analyzer.mjs `
   core/domain-validator.mjs core/idn.mjs core/phishing-detector.mjs core/risk-engine.mjs rules/domain-catalog.mjs `
+  core/domain-boundary.mjs core/url-structure.mjs rules/public-suffix-list.mjs `
   storage/settings.mjs popup/index.html popup/popup.css popup/popup.mjs `
   _locales/en/messages.json _locales/ko/messages.json
 tar.exe -tf dist/Nexivail.zip
 ```
 
-목록에 파일 15개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. `.git/`, `.idea/`, 테스트, 프로젝트 문서, 폴더의 README는 로컬 개발용이다. 실행 파일이나 리소스를 추가할 때는 위 목록도 갱신한다. [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
+목록에 파일 18개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. 번들 PSL 모듈에 MPL 2.0 고지가 포함된다. `.git/`, `.idea/`, 테스트, 프로젝트 문서, 폴더의 README는 로컬 개발용이다. 실행 파일이나 리소스를 추가할 때는 위 목록도 갱신한다. [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
 
 로컬 개발과 현재 기능의 운영에 별도 비용이 없다. Chrome 웹 스토어에서 처음 발행할 개발자 계정에는 일회성 등록비가 있다. [개발자 등록 안내](https://developer.chrome.com/docs/webstore/register)
 

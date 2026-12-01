@@ -190,5 +190,133 @@
   },
   "domainListsError": {
     "message": "목록을 저장하지 못했습니다. 경로, 포트, 와일드카드 없이 목록당 호스트 200개까지 입력할 수 있습니다."
+  },
+  "level_none": {
+    "message": "특이 신호 없음"
+  },
+  "level_low": {
+    "message": "낮은 위험"
+  },
+  "level_caution": {
+    "message": "주의 필요"
+  },
+  "level_high": {
+    "message": "높은 위험"
+  },
+  "level_unavailable": {
+    "message": "검사 불가"
+  },
+  "registeredDomain": {
+    "message": "등록 가능 도메인 · $HOST$",
+    "placeholders": {
+      "HOST": {
+        "content": "$1"
+      }
+    }
+  },
+  "knownList_notConfigured": {
+    "message": "알려진 위험 목록 · 등록된 데이터 없음"
+  },
+  "knownList_noMatch": {
+    "message": "알려진 위험 목록 · 정확히 일치하는 항목 없음"
+  },
+  "knownList_matched": {
+    "message": "알려진 위험 목록 · 정확히 일치"
+  },
+  "knownList_partial": {
+    "message": "알려진 위험 목록 · 일부 데이터를 검사할 수 없음"
+  },
+  "urlChecksCompleted": {
+    "message": "URL 규칙 검사 완료. 아래 항목은 검사 범위 밖이거나 확인할 수 없습니다."
+  },
+  "unchecked_pageContent": {
+    "message": "페이지 내용, 네트워크 요청, TLS 인증서"
+  },
+  "unchecked_domainBoundary": {
+    "message": "등록 가능 도메인 경계를 확인할 수 없음"
+  },
+  "unchecked_pathScanLimit": {
+    "message": "검사 길이 한도를 넘은 경로 부분"
+  },
+  "unchecked_userLists": {
+    "message": "저장된 목록 중 형식이 잘못된 항목"
+  },
+  "evidence_brandImitation_typo": {
+    "message": "+$POINTS$점 · 등록 가능 도메인 이름과 $BRAND$ 사이에 문자 한 글자의 차이가 있고 인증·복구·결제 문맥이 함께 나타납니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      },
+      "BRAND": {
+        "content": "$2"
+      }
+    }
+  },
+  "evidence_brandImitation_path": {
+    "message": "+$POINTS$점 · 실제 호스트와 다른 $BRAND$ 도메인이 경로 앞에 나타나고 인증·복구·결제 문맥이 함께 나타납니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      },
+      "BRAND": {
+        "content": "$2"
+      }
+    }
+  },
+  "evidence_longUrl": {
+    "message": "+$POINTS$점 · URL 길이가 2,048자를 초과합니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_deepSubdomains": {
+    "message": "+$POINTS$점 · 등록 가능 도메인 앞에 라벨이 4개 이상 있습니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_nestedEncoding": {
+    "message": "+$POINTS$점 · 경로에 중첩된 퍼센트 인코딩이 있습니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_malformedEncoding": {
+    "message": "+$POINTS$점 · 경로 일부의 퍼센트 인코딩 형식이 올바르지 않습니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_encodedDelimiters": {
+    "message": "+$POINTS$점 · 경로에 인코딩된 URL 구분자가 여러 개 있습니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_unusualPort": {
+    "message": "+$POINTS$점 · 일반적인 HTTP 또는 HTTPS 범위 밖의 포트를 사용합니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
+  },
+  "evidence_unusualPunctuation": {
+    "message": "+$POINTS$점 · 호스트에 하이픈이 많거나 인증·복구·결제 문맥과 함께 경로에 특수문자가 많이 나타납니다.",
+    "placeholders": {
+      "POINTS": {
+        "content": "$1"
+      }
+    }
   }
 }

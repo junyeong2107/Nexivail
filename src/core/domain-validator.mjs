@@ -1,7 +1,7 @@
 const IP_V4 = /^(?:\d+\.){3}\d+$/
 const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 const MAX_HOST_LENGTH = 253
-const MAX_LIST_ENTRIES = 200
+export const MAX_LIST_ENTRIES = 200
 // 각 호스트의 끝점과 윈도우 줄바꿈(CRLF)도 입력 한도에 포함한다.
 export const MAX_DOMAIN_LIST_LENGTH = MAX_LIST_ENTRIES * (MAX_HOST_LENGTH + 3)
 
@@ -27,7 +27,16 @@ export function normalizeWebUrl(rawUrl) {
   if (!isIp && (hostname.length > MAX_HOST_LENGTH || !hostname.split('.').every(label => DNS_LABEL.test(label)))) {
     return { status: 'invalid' }
   }
-  return { status: 'ok', url, hostname, isIp }
+  return { status: 'ok', url, hostname, isIp, inputLength: input.length }
+}
+
+function normalizeListHost(input) {
+  if (typeof input !== 'string') return null
+  const host = input.trim()
+  if (!/^(?:\[[a-f0-9:.]+\]|[^\s:/?#@\\%*[\]]+)$/i.test(host)) return null
+  const parsed = normalizeWebUrl(`https://${host}/`)
+  if (parsed.status !== 'ok' || (!parsed.isIp && parsed.hostname !== 'localhost' && !parsed.hostname.includes('.'))) return null
+  return parsed.hostname
 }
 
 export function normalizeDomainList(text) {
@@ -37,14 +46,27 @@ export function normalizeDomainList(text) {
 
   const hosts = new Set()
   for (const line of lines) {
-    if (!/^(?:\[[a-f0-9:.]+\]|[^\s:/?#@\\%*[\]]+)$/i.test(line)) throw new TypeError('Host name required')
-    const parsed = normalizeWebUrl(`https://${line}/`)
-    if (parsed.status !== 'ok' || (!parsed.isIp && parsed.hostname !== 'localhost' && !parsed.hostname.includes('.'))) {
-      throw new TypeError('Invalid host name')
-    }
-    hosts.add(parsed.hostname)
+    const hostname = normalizeListHost(line)
+    if (!hostname) throw new TypeError('Invalid host name')
+    hosts.add(hostname)
   }
   return [...hosts]
+}
+
+export function normalizeDomainEntries(values, limit = Infinity) {
+  if (values === undefined) return { domains: new Set(), partial: false }
+  if (!Array.isArray(values)) return { domains: new Set(), partial: true }
+
+  const domains = new Set()
+  let partial = values.length > limit
+  // 저장 데이터의 잘못된 항목은 제외하고 유효한 호스트 일치는 유지한다.
+  for (const value of values.slice(0, limit)) {
+    const hostname = typeof value === 'string' && value.length <= MAX_DOMAIN_LIST_LENGTH
+      ? normalizeListHost(value) : null
+    if (hostname) domains.add(hostname)
+    else partial = true
+  }
+  return { domains, partial }
 }
 
 function isLocalIpv4(address) {

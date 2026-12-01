@@ -5,14 +5,19 @@ const ui = {
   hostname: document.querySelector('#hostname'),
   connection: document.querySelector('#connection'),
   status: document.querySelector('#status'),
+  unavailableLevel: document.querySelector('#unavailable-level'),
   signals: document.querySelector('#signals'),
   refresh: document.querySelector('#refresh'),
   hostSignals: document.querySelector('#host-signals'),
   settingsError: document.querySelector('#settings-error'),
   risk: document.querySelector('#risk'),
+  riskLevel: document.querySelector('#risk-level'),
   riskScore: document.querySelector('#risk-score'),
+  registeredDomain: document.querySelector('#registered-domain'),
+  knownListStatus: document.querySelector('#known-list-status'),
   listMatch: document.querySelector('#list-match'),
   evidence: document.querySelector('#risk-evidence'),
+  uncheckedItems: document.querySelector('#unchecked-items'),
   domainLists: document.querySelector('#domain-lists'),
   domainFields: document.querySelector('#domain-fields'),
   blockedDomains: document.querySelector('#blocked-domains'),
@@ -60,11 +65,16 @@ function clearResult(status) {
   ui.signals.hidden = true
   ui.signals.replaceChildren()
   ui.risk.hidden = true
+  ui.unavailableLevel.hidden = status === 'loading'
   ui.status.textContent = message(status)
 }
 
 function renderRisk(risk) {
+  ui.riskLevel.textContent = message(`level_${risk.level}`)
   ui.riskScore.textContent = message('riskScore', String(risk.score))
+  ui.registeredDomain.hidden = !risk.registrableDomain
+  ui.registeredDomain.textContent = risk.registrableDomain ? message('registeredDomain', risk.registrableDomain) : ''
+  ui.knownListStatus.textContent = message(`knownList_${risk.knownListStatus}`)
   ui.listMatch.hidden = !risk.listMatch
   ui.listMatch.textContent = risk.listMatch
     ? message(`list_${risk.listMatch.type}`, risk.listMatch.hostname)
@@ -79,7 +89,16 @@ function renderRisk(risk) {
     ui.evidence.append(entry)
   }
   ui.evidence.hidden = risk.evidence.length === 0
+  ui.uncheckedItems.replaceChildren()
+  // 위험 목록의 미설정 또는 부분 검사 상태는 전용 결과 문구에서 이미 표시한다.
+  for (const item of risk.notChecked.filter(item => item !== 'knownRiskDomains')) {
+    const entry = document.createElement('li')
+    entry.textContent = message(`unchecked_${item}`)
+    ui.uncheckedItems.append(entry)
+  }
+  ui.uncheckedItems.hidden = ui.uncheckedItems.childElementCount === 0
   ui.risk.hidden = false
+  ui.unavailableLevel.hidden = true
 }
 
 function fillDomainLists(domainLists) {
@@ -89,7 +108,7 @@ function fillDomainLists(domainLists) {
 }
 
 function renderResult(result, risk) {
-  if (result.status !== 'ok') {
+  if (result.status !== 'ok' || !risk.completed) {
     clearResult(unavailableMessages[result.status] ?? 'inspectionError')
     return
   }
@@ -110,7 +129,7 @@ function renderResult(result, risk) {
   ui.signals.hidden = entries.length === 0
   ui.status.textContent = entries.length > 0
     ? message('hasSignals')
-    : risk.evidence.length === 0 && !risk.listMatch ? message('noSignals') : ''
+    : ''
   renderRisk(risk)
 }
 
