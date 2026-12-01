@@ -1,6 +1,6 @@
 {
   "extensionDescription": {
-    "message": "Check the active tab for basic URL warning signs on your device."
+    "message": "Check the active tab for URL warning signs and optionally block listed hosts on your device."
   },
   "refresh": {
     "message": "Check again"
@@ -14,6 +14,29 @@
   "settingsTitle": {
     "message": "Settings"
   },
+  "protectionTitle": { "message": "Real-time domain protection" },
+  "protectionEnabled": { "message": "Enable domain blocking" },
+  "protectionNote": { "message": "Uses the exact HTTP or HTTPS host. Add blocked hosts and exceptions in Settings." },
+  "protection_active": { "message": "Domain blocking is active." },
+  "protection_enabledEmpty": { "message": "Enabled. There are no hosts to block." },
+  "protection_disabled": { "message": "Domain blocking is off." },
+  "protection_needsRepair": { "message": "Protection settings need repair. Chrome keeps any previously applied rules." },
+  "protection_unverified": { "message": "The current protection state could not be verified." },
+  "protection_updateFailed": { "message": "Chrome could not update protection. Previously applied rules remain in place." },
+  "protection_unsupportedRule": { "message": "Chrome does not support one or more requested rules. Review the host lists or turn protection off." },
+  "protection_quotaExceeded": { "message": "The rule limit was exceeded. Reduce the block list or turn protection off." },
+  "protectionRuleCount": {
+    "message": "Installed domain block rules: $COUNT$",
+    "placeholders": { "count": { "content": "$1" } }
+  },
+  "protectionExceptionCount": {
+    "message": "Exact host exceptions applied: $COUNT$",
+    "placeholders": { "count": { "content": "$1" } }
+  },
+  "protectionDataAvailable": { "message": "A known-risk domain list is included." },
+  "protectionDataUnavailable": { "message": "No known-risk domain data is included." },
+  "protectionRetry": { "message": "Verify rules again" },
+  "protectionError": { "message": "Could not save the protection setting." },
   "hostSignals": {
     "message": "Show hostname signals"
   },

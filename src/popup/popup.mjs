@@ -10,6 +10,13 @@ const ui = {
   refresh: document.querySelector('#refresh'),
   hostSignals: document.querySelector('#host-signals'),
   settingsError: document.querySelector('#settings-error'),
+  protectionEnabled: document.querySelector('#protection-enabled'),
+  protectionState: document.querySelector('#protection-state'),
+  protectionRules: document.querySelector('#protection-rules'),
+  protectionExceptions: document.querySelector('#protection-exceptions'),
+  protectionData: document.querySelector('#protection-data'),
+  protectionRetry: document.querySelector('#protection-retry'),
+  protectionError: document.querySelector('#protection-error'),
   risk: document.querySelector('#risk'),
   riskLevel: document.querySelector('#risk-level'),
   riskScore: document.querySelector('#risk-score'),
@@ -45,6 +52,7 @@ const signalMessages = {
 }
 let savedHostSignals
 let loadedDomainLists = false
+let protectionLoaded = false
 
 async function request(type, payload = {}) {
   const response = await chrome.runtime.sendMessage({ type, ...payload })
@@ -56,6 +64,23 @@ function setBusy(busy) {
   ui.refresh.disabled = busy
   ui.hostSignals.disabled = busy || savedHostSignals === undefined
   ui.domainFields.disabled = busy || !loadedDomainLists
+  ui.protectionEnabled.disabled = busy || !protectionLoaded
+  ui.protectionRetry.disabled = busy
+}
+
+function renderProtection(protection) {
+  const { state, desiredEnabled, ruleCount, exceptionCount, knownRiskAvailable } = protection
+  protectionLoaded = true
+  ui.protectionEnabled.checked = desiredEnabled ?? (ruleCount > 0)
+  ui.protectionState.textContent = message(`protection_${state}`)
+  ui.protectionRules.hidden = ruleCount === null
+  ui.protectionRules.textContent = ruleCount === null ? '' : message('protectionRuleCount', String(ruleCount))
+  const enabled = state === 'active' || state === 'enabledEmpty'
+  ui.protectionExceptions.hidden = !enabled
+  ui.protectionExceptions.textContent = enabled ? message('protectionExceptionCount', String(exceptionCount)) : ''
+  ui.protectionData.hidden = knownRiskAvailable === undefined
+  ui.protectionData.textContent = message(knownRiskAvailable ? 'protectionDataAvailable' : 'protectionDataUnavailable')
+  ui.protectionRetry.hidden = enabled || state === 'disabled'
 }
 
 function clearResult(status) {
@@ -148,7 +173,7 @@ function renderResult(result, risk) {
 async function inspect() {
   clearResult('loading')
   try {
-    const { result, risk, showHostSignals, domainLists } = await request('inspect', {
+    const { result, risk, showHostSignals, domainLists, protection } = await request('inspect', {
       includeDomainLists: !loadedDomainLists
     })
     savedHostSignals = showHostSignals
@@ -156,9 +181,12 @@ async function inspect() {
     // 다시 검사해도 사용자가 편집 중인 목록은 덮어쓰지 않는다.
     if (!loadedDomainLists) fillDomainLists(domainLists)
     renderDomainListIssues(domainLists)
+    renderProtection(protection)
     renderResult(result, risk)
   } catch {
     clearResult('inspectionError')
+    renderProtection({ state: 'unverified', desiredEnabled: null, ruleCount: null })
+    protectionLoaded = false
   }
 }
 
@@ -169,6 +197,24 @@ async function refresh() {
   setBusy(false)
 }
 
+async function changeProtection(type, payload) {
+  setBusy(true)
+  ui.protectionError.hidden = true
+  try {
+    renderProtection(await request(type, payload))
+  } catch {
+    // 실패한 쓰기의 이전 적용 상태를 다시 읽는다.
+    await inspect()
+    ui.protectionError.hidden = false
+    ui.protectionError.textContent = message('protectionError')
+  } finally {
+    setBusy(false)
+  }
+}
+
+ui.protectionEnabled.addEventListener('change', () =>
+  changeProtection('setProtectionEnabled', { value: ui.protectionEnabled.checked }))
+ui.protectionRetry.addEventListener('click', () => changeProtection('refreshProtection'))
 ui.refresh.addEventListener('click', refresh)
 ui.domainLists.addEventListener('submit', async event => {
   event.preventDefault()

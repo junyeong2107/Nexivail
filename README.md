@@ -1,6 +1,6 @@
 # Nexivail
 
-Nexivail은 브라우저에서 현재 탭 주소를 검사하는 Chrome Manifest V3 확장 프로그램이다. 팝업을 열 때 검사하며, 검사 결과와 설정 인터페이스는 Chrome의 한국어 또는 영어 UI 언어에 맞춰 표시한다. 다른 언어에서는 영어가 기본이다. 현재 구현은 팝업의 URL 검사와 로컬 설정까지다. 실시간 요청 차단, 제3자 요청 분석, 개인정보 유출 경고, 보안 활동 기록은 예정 기능이다.
+Nexivail은 현재 탭 주소를 검사하고 사용자가 선택한 호스트의 HTTP·HTTPS 요청을 차단하는 Chrome Manifest V3 확장 프로그램이다. 검사 결과와 설정은 Chrome의 한국어 또는 영어 UI 언어에 맞춰 표시한다. 다른 언어에서는 영어가 기본이다. 광고·추적기 차단 데이터, 제3자 요청 분석, 개인정보 유출 경고와 보안 활동 기록은 후속 범위다.
 
 ## IntelliJ IDEA에서 열고 Chrome에 설치하기
 
@@ -42,14 +42,25 @@ HTTP와 HTTPS는 연결 방식으로 따로 표시한다. 인증 관련 단어, 
 
 브랜드 규칙은 등록된 공식 도메인과 그 정상 하위 도메인을 점 경계로 비교한다. 확인한 국가별 공식 도메인도 포함한다. 로컬 Public Suffix List의 ICANN·PRIVATE 규칙으로 등록 가능 도메인과 하위 라벨을 구분하며, 목록에 없는 접미사는 경계를 추정하지 않는다. Punycode와 국제화 도메인 자체에는 점수를 부여하지 않는다. 유사 문자 비교는 일부 라틴·키릴·그리스 형태로 제한된다. [Public Suffix List](https://publicsuffix.org/list/) · [RFC 3492 Punycode](https://www.rfc-editor.org/rfc/rfc3492.html)
 
-팝업의 **도메인 목록**에서 한 줄에 호스트 하나씩 입력한다. 대소문자, 끝점과 IDN 표기를 정규화하고 정확한 호스트만 일치시킨다. **예외 → 사용자 차단 → 알려진 위험 목록** 순서로 적용한다. 목록 결과는 점수와 함께 표시하며, 현재 단계의 차단 목록 기능은 팝업 경고까지 제공한다. 요청 차단은 로드맵의 후속 범위다.
+팝업의 **도메인 목록**에서 한 줄에 호스트 하나씩 입력한다. 대소문자, 끝점과 IDN 표기를 정규화하고 정확한 호스트만 일치시킨다. **예외 → 사용자 차단 → 알려진 위험 목록** 순서로 적용한다. URL 검사에서는 목록 일치와 위험 점수를 함께 표시한다.
 
 알려진 위험 목록을 대조하는 엔진은 구현되어 있다. 배포본의 목록이 비어 있는 상태는 팝업에 표시한다. 테스트의 합성 도메인은 테스트 파일에만 둔다. 추후 외부 위험 목록을 추가할 때는 출처, 라이선스, 정확성, 갱신 주기와 상업적 재배포 가능 여부를 먼저 확인한다.
+
+## 실시간 도메인 보호
+
+1. **설정 → 도메인 목록**에서 차단 호스트와 예외 호스트를 입력하고 저장한다.
+2. **실시간 도메인 보호 → 도메인 차단 사용**을 켠다. 새 설치와 기존 0.2.0 업데이트의 기본값은 꺼짐이다.
+3. 적용 결과와 Chrome에 등록된 도메인 규칙 수를 확인한다. 보호가 켜져 있어도 차단할 호스트가 없으면 별도 상태로 표시한다.
+
+차단은 HTTP·HTTPS 요청 대상의 정확한 호스트에 적용된다. 예를 들어 `example.test`를 등록하면 `example.test:8080`과 `example.test.`도 포함하고, `sub.example.test`는 별도 항목으로 관리한다. DNS의 등록 가능 도메인과 공개 접미사 판단은 URL 위험 분석에 사용한다. 예외는 같은 호스트의 도메인 차단 규칙만 제외한다. 위험 점수로 차단 규칙을 만들지 않는다. 차단된 최상위 페이지는 Chrome의 기본 오류 화면을 표시한다.
+
+저장된 의도와 Chrome에서 확인한 규칙이 다르거나 데이터가 손상되면 팝업에 해당 상태를 표시한다. 목록을 다시 저장하거나 **규칙 다시 확인**으로 적용 여부를 확인할 수 있다. 등록 규칙 수는 차단된 요청 수와 별개의 값이다. [규칙 설계 및 검증](docs/PHASE_3_1_REPORT.md)
 
 ## 권한 및 데이터 처리
 
 - `activeTab`은 사용자가 확장을 실행한 탭의 주소를 일시적으로 읽는 데 사용한다.
-- `storage`는 호스트 의심 신호 표시 설정과 사용자가 입력한 차단·예외 호스트를 해당 프로필의 `chrome.storage.local`에 저장하는 데 사용한다.
+- `storage`는 호스트 의심 신호 표시, 보호 사용 여부, 차단·예외 호스트를 해당 프로필의 `chrome.storage.local`에 저장하는 데 사용한다.
+- `declarativeNetRequest`는 브라우저 차단 규칙을 등록한다. Chrome은 **모든 페이지의 콘텐츠 차단**을 권한 경고로 표시할 수 있다. 확장이 모든 페이지 주소를 읽는 호스트 권한은 요청하지 않는다. [권한과 데이터 처리](docs/PERMISSIONS.md)
 - 주소는 브라우저 안에서 일시적으로 분석한다. 경로는 최대 4,096자까지 분석하며 쿼리와 프래그먼트의 내용은 검사하지 않는다. 전체 주소, 경로의 원문이나 복호화된 내용, 탭 기록, 인증 값은 팝업으로 전달하거나 저장·외부 전송하지 않는다. 서버, 유료 API, 외부 실행 코드가 없다.
 - 확장 페이지의 콘텐츠 보안 정책(CSP)은 로컬 스크립트만 허용하고 스크립트에서 시작하는 네트워크 연결과 기본 폼 제출을 제한한다. 도메인 목록은 확장 메시지를 통해 로컬 저장소에 기록한다.
 
@@ -66,7 +77,8 @@ node -e "require('node:http').createServer((req,res)=>res.end('Nexivail local te
 1. `http://127.0.0.1:8765/`에서 팝업을 열어 HTTP 주소와 IP 신호가 표시되는지 확인한다.
 2. 호스트 신호를 끄고 팝업을 닫았다 열어도 HTTP 표시는 유지되고 IP 신호는 사라지는지 확인한다.
 3. `chrome://extensions`에서 팝업을 열어 주소를 읽을 수 없거나 지원되지 않는 상태가 표시되는지 확인한다.
-4. 완료 후 테스트용 터미널에서 `Ctrl+C`로 종료한다.
+4. 팝업 차단 목록에 `127.0.0.1`을 저장하고 도메인 차단을 켠다. 같은 루프백 URL을 다시 탐색해 Chrome의 차단 화면을 확인한다. 동일 호스트를 예외에 넣은 뒤 다시 탐색해 페이지가 열리는지 확인한다.
+5. 시험이 끝나면 시험용 목록 항목을 지우고 테스트 터미널에서 `Ctrl+C`로 종료한다.
 
 [아키텍처](docs/ARCHITECTURE.md) · [진행 현황](ROADMAP.md) · [Phase 2 완료 보고서](docs/PHASE_2_REPORT.md) · [1~3단계 이전 검증 기록](docs/VERIFICATION_REPORT.md)
 
@@ -79,15 +91,15 @@ node -e "require('node:http').createServer((req,res)=>res.end('Nexivail local te
 ```powershell
 New-Item -ItemType Directory -Path dist -Force | Out-Null
 tar.exe -a -cf dist/Nexivail.zip -C src manifest.json `
-  background/worker.mjs background/inspection.mjs core/url-analyzer.mjs `
+  background/worker.mjs background/inspection.mjs background/rule-manager.mjs core/url-analyzer.mjs `
   core/domain-validator.mjs core/idn.mjs core/phishing-detector.mjs core/risk-engine.mjs rules/domain-catalog.mjs `
   core/domain-boundary.mjs core/url-structure.mjs rules/public-suffix-rules.mjs rules/risk-policy.mjs `
-  storage/settings.mjs popup/index.html popup/popup.css popup/popup.mjs `
+  core/rule-compiler.mjs rules/protection-policy.mjs storage/settings.mjs popup/index.html popup/popup.css popup/popup.mjs `
   _locales/en/messages.json _locales/ko/messages.json
 tar.exe -tf dist/Nexivail.zip
 ```
 
-목록에 파일 19개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. 번들 PSL 모듈에 MPL 2.0 고지가 포함된다. PSL 원본과 생성기는 저장소에서 확인할 수 있다. `.git/`, `.idea/`, 테스트, 프로젝트 문서, 폴더의 README는 로컬 개발용이다. 실행 파일이나 리소스를 추가할 때는 위 목록도 갱신한다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
+목록에 파일 22개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. 번들 PSL 모듈에 MPL 2.0 고지가 포함된다. PSL 원본과 생성기는 저장소에서 확인할 수 있다. `.git/`, `.idea/`, 테스트, 프로젝트 문서, 폴더의 README는 로컬 개발용이다. 실행 파일이나 리소스를 추가할 때는 위 목록도 갱신한다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
 
 로컬 개발과 현재 기능의 운영에 별도 비용이 없다. Chrome 웹 스토어에서 처음 발행할 개발자 계정에는 일회성 등록비가 있다. [개발자 등록 안내](https://developer.chrome.com/docs/webstore/register)
 

@@ -2,6 +2,7 @@ import { MAX_LIST_ENTRIES, normalizeDomainEntries, normalizeDomainList } from '.
 
 const HOST_SIGNALS_KEY = 'showHostSignals'
 const DOMAIN_LISTS_KEY = 'domainLists'
+export const PROTECTION_ENABLED_KEY = 'protectionEnabled'
 
 function hostSignalSetting(value) {
   // 누락되거나 형식이 다른 저장값에는 기본 설정을 적용한다.
@@ -76,6 +77,26 @@ export function createSettingsStore(area) {
 
   return {
     invalidateDomainLists,
+    async getProtectionSettings() {
+      const startedAt = generation
+      const result = await area.get([PROTECTION_ENABLED_KEY, DOMAIN_LISTS_KEY])
+      const saved = result[DOMAIN_LISTS_KEY]
+      const { domainLists, verifiedLists } = verifyDomainLists(saved, startedAt)
+      return {
+        enabled: result[PROTECTION_ENABLED_KEY],
+        listsPresent: saved !== undefined,
+        listsPartial: domainLists.userListsPartial === true,
+        verifiedLists
+      }
+    },
+    async setProtectionEnabled(enabled, createEmptyLists) {
+      if (typeof enabled !== 'boolean') throw new TypeError('protectionEnabled must be a boolean')
+      const values = { [PROTECTION_ENABLED_KEY]: enabled }
+      // 첫 설정에서만 빈 목록을 플래그와 함께 저장한다.
+      if (createEmptyLists) values[DOMAIN_LISTS_KEY] = { blockedDomains: [], exceptionDomains: [] }
+      await area.set(values)
+      if (createEmptyLists) invalidateDomainLists()
+    },
     async getSettings() {
       // 한 번 읽은 스냅샷을 검증하며, Set은 Worker 안에서 목록 대조에만 재사용한다.
       const startedAt = generation

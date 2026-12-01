@@ -92,7 +92,12 @@ test('manifest entry resources, Chrome floor and translated evidence remain avai
   const manifest = JSON.parse(read('manifest.json'))
   assert.equal(manifest.minimum_chrome_version, '123')
   assert.equal(manifest.manifest_version, 3)
-  assert.deepEqual(manifest.permissions, ['activeTab', 'storage'])
+  assert.deepEqual(manifest.permissions, ['activeTab', 'storage', 'declarativeNetRequest'])
+  assert.equal(manifest.host_permissions, undefined)
+  assert.ok(manifest.content_security_policy.extension_pages.includes("connect-src 'none'"))
+  for (const file of ['background/rule-manager.mjs', 'core/rule-compiler.mjs', 'rules/protection-policy.mjs']) {
+    assert.ok(read(file))
+  }
   assert.ok(read(manifest.background.service_worker))
   const popup = read(manifest.action.default_popup)
   for (const match of popup.matchAll(/(?:href|src)="\.\/([^"]+)"/g)) assert.ok(read(`popup/${match[1]}`))
@@ -103,6 +108,9 @@ test('manifest entry resources, Chrome floor and translated evidence remain avai
     ...Object.keys(EVIDENCE_POINTS).map(code => `evidence_${code}`),
     ...BRAND_RULE_ORDER.map(reason => `evidence_brandImitation_${reason}`),
     ...['missing', 'invalid', 'partial', 'invalidContainer'].map(status => `domainListIssue_${status}`),
+    ...['disabled', 'active', 'enabledEmpty', 'needsRepair', 'unverified', 'updateFailed',
+      'unsupportedRule', 'quotaExceeded'].map(status => `protection_${status}`),
+    'protectionRuleCount', 'protectionExceptionCount', 'protectionDataAvailable', 'protectionDataUnavailable',
     ...Array.from(popup.matchAll(/data-i18n="([^"]+)"/g), match => match[1])
   ]) {
     assert.ok(en[key]?.message && ko[key]?.message, key)

@@ -36,6 +36,22 @@
         </div>
         <p class="hint" data-i18n="inspectionNote"></p>
       </section>
+      <section aria-labelledby="protection-title">
+        <h2 id="protection-title" data-i18n="protectionTitle"></h2>
+        <label>
+          <input id="protection-enabled" type="checkbox" aria-describedby="protection-note" disabled>
+          <span data-i18n="protectionEnabled"></span>
+        </label>
+        <p class="hint" id="protection-note" data-i18n="protectionNote"></p>
+        <div role="status">
+          <p id="protection-state"></p>
+          <p id="protection-rules" hidden></p>
+          <p id="protection-exceptions" hidden></p>
+          <p id="protection-data" class="hint" hidden></p>
+        </div>
+        <button id="protection-retry" type="button" data-i18n="protectionRetry" hidden></button>
+        <p id="protection-error" role="alert" hidden></p>
+      </section>
       <section class="settings" aria-labelledby="settings-title">
         <h2 id="settings-title" data-i18n="settingsTitle"></h2>
         <label>

@@ -152,8 +152,11 @@ test('worker only accepts expected popup messages and keeps browser errors priva
     runtime: {
       id,
       getURL: path => `chrome-extension://${id}/${path}`,
+      onInstalled: { addListener() {} },
+      onStartup: { addListener() {} },
       onMessage: { addListener(callback) { listener = callback } }
     },
+    declarativeNetRequest: { async getDynamicRules() { return [] } },
     storage: {
       local: {
         async get() { return { domainLists: { blockedDomains: [...blockedDomains], exceptionDomains: [] } } },
@@ -175,6 +178,8 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   const unexpectedResponse = t.mock.fn()
   for (const sender of [{ id: 'other', url }, { id, url: `${url}?different` }]) {
     assert.equal(listener({ type: 'setHostSignals', value: true }, sender, unexpectedResponse), undefined)
+    assert.equal(listener({ type: 'setProtectionEnabled', value: true }, sender, unexpectedResponse), undefined)
+    assert.equal(listener({ type: 'refreshProtection' }, sender, unexpectedResponse), undefined)
   }
   const sender = { id, url }
   for (const type of [null, 'constructor', ['setHostSignals'], { toString: null, valueOf: null }]) {
@@ -189,6 +194,7 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   const inspect = message => new Promise(resolve =>
     assert.equal(listener({ type: 'inspect', ...message }, sender, resolve), true))
   const first = await inspect({})
+  assert.equal(first.data.protection.state, 'disabled')
   assert.deepEqual(first.data.domainLists.blockedDomains, blockedDomains)
   const refresh = await inspect({ includeDomainLists: false })
   assert.deepEqual(refresh, { ok: true, data: { ...first.data, domainLists: {} } })
