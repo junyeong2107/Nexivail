@@ -12,19 +12,24 @@ function fixture(initial = {}, initialRules = []) {
   const data = structuredClone(initial)
   const applied = new Map(initialRules.map(rule => [rule.id, structuredClone(rule)]))
   const calls = []
+  const counts = { storageGet: 0, ruleGet: 0 }
   const fail = {}
   const area = {
     async get(keys) {
+      counts.storageGet++
       if (fail.read) throw Error('Storage read failed')
       return structuredClone(Object.fromEntries([keys].flat().filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]])))
     },
     async set(values) {
+      fail.beforeWrite?.()
       if (fail.write) throw Error('Storage write failed')
       Object.assign(data, structuredClone(values))
+      fail.afterWrite?.()
     }
   }
   const dnr = {
     async getDynamicRules() {
+      counts.ruleGet++
       if (fail.query) throw Error('DNR query failed')
       return structuredClone([...applied.values()])
     },
@@ -41,7 +46,7 @@ function fixture(initial = {}, initialRules = []) {
     }
   }
   const start = () => createRuleManager(dnr, createSettingsStore(area))
-  return { data, applied, calls, fail, dnr, start, manager: start() }
+  return { data, applied, calls, counts, fail, dnr, start, manager: start(), settings: createSettingsStore(area) }
 }
 
 test('upgrade defaults off, opt-in creates a healthy empty policy, and disable only removes owned rules', async () => {
@@ -66,7 +71,7 @@ test('upgrade defaults off, opt-in creates a healthy empty policy, and disable o
 })
 
 test('a failed atomic replacement leaves prior rules and a new worker reconciles from durable intent', async () => {
-  const oldRules = compileProtectionRules(new Set(['first.test']), new Set(), new Set())
+  const oldRules = compileProtectionRules(['first.test'])
   const { manager, data, applied, calls, fail, start } = fixture({
     protectionEnabled: true, domainLists: stored('first.test')
   }, oldRules)
@@ -96,7 +101,7 @@ test('Storage failure prevents DNR writes and an unreadable browser state stays 
 })
 
 test('missing or damaged active intent preserves prior rules until a valid save or explicit disable', async () => {
-  const own = compileProtectionRules(new Set(['first.test']), new Set(), new Set())
+  const own = compileProtectionRules(['first.test'])
   const { manager, data, calls, applied } = fixture({ protectionEnabled: true }, own)
   for (const snapshot of [undefined, { blockedDomains: ['second.test'] }, { blockedDomains: ['bad/path'], exceptionDomains: [] }]) {
     data.domainLists = snapshot
@@ -117,7 +122,9 @@ test('invalid regex and competing quota prevent any partial DNR update', async (
   assert.equal((await manager.refresh()).state, 'quotaExceeded')
   dnr.MAX_NUMBER_OF_REGEX_RULES = 2
   fail.regex = true
-  assert.equal((await manager.refresh()).state, 'unsupportedRule')
+  const unsupported = await manager.refresh()
+  assert.equal(unsupported.state, 'unsupportedRule')
+  assert.equal(unsupported.unsupportedHost, 'second.test')
   assert.equal(calls.length, 0)
 })
 
@@ -164,4 +171,72 @@ test('an external change during regex validation skips submission of the old sna
   assert.equal((await followup).state, 'active')
   assert.equal(calls.length, 1)
   assert.match([...applied.values()][0].condition.regexFilter, /latest/)
+})
+
+test('initialization and own Storage notifications share a verification pass', async () => {
+  const { manager, calls, counts, fail } = fixture({ protectionEnabled: true, domainLists: stored('first.test') })
+  await manager.initialize()
+  await manager.initialize()
+  assert.deepEqual(counts, { storageGet: 1, ruleGet: 1 })
+  fail.afterWrite = () => { void manager.settingsChanged() }
+  await manager.setDomainLists(lists('second.test'))
+  assert.equal((await manager.getStatus()).state, 'active')
+  assert.deepEqual(counts, { storageGet: 2, ruleGet: 2 })
+  assert.equal(calls.length, 2)
+  await manager.setDomainLists(lists('second.test'))
+  await manager.settingsChanged()
+  assert.deepEqual(counts, { storageGet: 4, ruleGet: 2 })
+  await manager.refresh()
+  assert.deepEqual(counts, { storageGet: 5, ruleGet: 3 })
+})
+
+test('a status waiter discards the result if another change is queued while it waits', async () => {
+  const { manager, data, fail, applied } = fixture({ protectionEnabled: true, domainLists: stored('initial.test') })
+  await manager.initialize()
+  let release
+  let entered
+  const held = new Promise(resolve => { entered = resolve })
+  fail.beforeApply = () => {
+    fail.beforeApply = undefined
+    entered()
+    return new Promise(resolve => { release = resolve })
+  }
+  const edit = manager.setDomainLists(lists('first.test'))
+  await held
+  const status = manager.getStatus()
+  data.domainLists = stored('second.test')
+  const followup = manager.settingsChanged()
+  release()
+  assert.equal((await status).state, 'updating')
+  await edit
+  assert.equal((await followup).state, 'active')
+  assert.match([...applied.values()][0].condition.regexFilter, /second/)
+})
+
+test('a failed local write still verifies an external change received during that write', async () => {
+  const { manager, data, fail, applied } = fixture({ protectionEnabled: true, domainLists: stored('first.test') })
+  await manager.initialize()
+  fail.write = true
+  fail.beforeWrite = () => {
+    data.domainLists = stored('external.test')
+    void manager.settingsChanged()
+  }
+  await assert.rejects(manager.setDomainLists(lists('discarded.test')), /Storage write failed/)
+  assert.equal((await manager.getStatus()).state, 'active')
+  assert.match([...applied.values()][0].condition.regexFilter, /external/)
+})
+
+test('inspection compares the lists and toggle it read before trusting confirmed rules', async () => {
+  const { manager, data, settings, calls } = fixture({ protectionEnabled: true, domainLists: stored('first.test') })
+  await manager.initialize()
+  const initial = await settings.getSettings({ includeProtectionIntent: true })
+  assert.equal((await manager.getStatusForInspection(initial.protectionIntent)).state, 'active')
+  data.domainLists = stored('second.test')
+  const fresh = await settings.getSettings({ includeProtectionIntent: true })
+  const pending = await manager.getStatusForInspection(fresh.protectionIntent)
+  assert.equal(pending.state, 'updating')
+  assert.equal(pending.ruleCount, null)
+  assert.equal((await manager.getStatus()).state, 'active')
+  assert.equal(calls.length, 2)
+  assert.equal((await manager.getStatusForInspection(fresh.protectionIntent)).state, 'active')
 })

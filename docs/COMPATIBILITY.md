@@ -13,6 +13,10 @@
 | JavaScript 및 DOM | `Object.hasOwn`은 Chrome 93 이상이다. `URL`, `normalize`, Unicode 속성 정규식, `replaceAll`, 옵셔널 체이닝, `textContent`, `replaceChildren`과 `i18n`을 쓰는 팝업·Worker 경로는 Chrome 123 실환경에서 확인했다. [Object.hasOwn 호환성 데이터](https://web-platform-dx.github.io/web-features-explorer/features/object-hasown/) · [i18n](https://developer.chrome.com/docs/extensions/reference/api/i18n) |
 | 팝업 스타일 | `color-scheme`과 `light-dark()`를 사용한다. 최종 하한은 `light-dark()`를 지원하는 Chrome 123으로 정했고 Manifest에 명시했다. Chrome 123에서 기능 지원과 실제 팝업 스타일 적용을 확인했다. [Chrome 123](https://developer.chrome.com/blog/new-in-chrome-123) · [Manifest의 지원 버전](https://developer.chrome.com/docs/extensions/reference/manifest/minimum-chrome-version) |
 
+### 도메인 보호의 프로토콜 범위
+
+DNR의 `resourceTypes`는 요청의 종류를, `regexFilter`는 요청 URL을 검사한다. 종류 열거에 `websocket`이 포함되어 있지만 규칙은 `http://` 또는 `https://`로 시작하는 URL에만 일치한다. `ws://` 및 `wss://`는 Phase 3.1 보호 범위 밖이다. HTTP·HTTPS에서는 정확 호스트, 포트, 끝점, IDN, IPv4·IPv6 및 하위 도메인 구분이 유지된다. [DNR 리소스 유형과 조건](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest#type-ResourceType)
+
 Chrome 123에서는 실제 팝업·메시지·Storage에 합성 탭 데이터를 공급했다. Chrome 158에서는 같은 회귀 경로와 루프백 활성 탭 동작, Worker 중지 후 재시작 경로를 분리해서 확인했다. 공개 사이트, 다른 확장과의 동시 사용, 스토어 설치 패키지는 이번에 검증하지 않았다.
 
 로컬 IntelliJ IDEA의 JDK 21 설정은 유지했다. 개발·테스트는 Node.js 24.23.0 LTS가 기본이며 26.14.0 LTS에서도 검증했다. Node는 브라우저 런타임이나 배포 ZIP의 의존성이 아니다. [Node.js 릴리스 정책](https://nodejs.org/en/about/previous-releases)

@@ -69,10 +69,12 @@ function setBusy(busy) {
 }
 
 function renderProtection(protection) {
-  const { state, desiredEnabled, ruleCount, exceptionCount, knownRiskAvailable } = protection
-  protectionLoaded = true
+  const { state, desiredEnabled, ruleCount, exceptionCount, knownRiskAvailable, unsupportedHost } = protection
+  protectionLoaded = state !== 'updating'
   ui.protectionEnabled.checked = desiredEnabled ?? (ruleCount > 0)
-  ui.protectionState.textContent = message(`protection_${state}`)
+  ui.protectionState.textContent = state === 'unsupportedRule' && unsupportedHost
+    ? message('protectionUnsupportedHost', unsupportedHost)
+    : message(`protection_${state}`)
   ui.protectionRules.hidden = ruleCount === null
   ui.protectionRules.textContent = ruleCount === null ? '' : message('protectionRuleCount', String(ruleCount))
   const enabled = state === 'active' || state === 'enabledEmpty'

@@ -46,6 +46,7 @@ fieldset { display: grid; gap: 6px; border: 0; margin: 8px 0 0; padding: 0; min-
 fieldset button { justify-self: start; }
 textarea { box-sizing: border-box; width: 100%; resize: vertical; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px; }
 #list-match { overflow-wrap: anywhere; font-weight: 650; }
+#protection-state { overflow-wrap: anywhere; }
 #risk-level, #unavailable-level { font-weight: 650; }
 #registered-domain { overflow-wrap: anywhere; }
 #unchecked-items { color: var(--muted); font-size: .9rem; }

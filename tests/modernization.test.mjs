@@ -109,7 +109,8 @@ test('manifest entry resources, Chrome floor and translated evidence remain avai
     ...BRAND_RULE_ORDER.map(reason => `evidence_brandImitation_${reason}`),
     ...['missing', 'invalid', 'partial', 'invalidContainer'].map(status => `domainListIssue_${status}`),
     ...['disabled', 'active', 'enabledEmpty', 'needsRepair', 'unverified', 'updateFailed',
-      'unsupportedRule', 'quotaExceeded'].map(status => `protection_${status}`),
+      'unsupportedRule', 'quotaExceeded', 'updating'].map(status => `protection_${status}`),
+    'protectionUnsupportedHost',
     'protectionRuleCount', 'protectionExceptionCount', 'protectionDataAvailable', 'protectionDataUnavailable',
     ...Array.from(popup.matchAll(/data-i18n="([^"]+)"/g), match => match[1])
   ]) {

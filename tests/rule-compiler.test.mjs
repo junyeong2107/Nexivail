@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { normalizeDomainList } from '../src/core/domain-validator.mjs'
-import { compileProtectionRules } from '../src/core/rule-compiler.mjs'
+import { compileProtectionRules, selectProtectionHosts } from '../src/core/rule-compiler.mjs'
 import { isProtectionRuleId } from '../src/rules/protection-policy.mjs'
 
 const compile = (blocked, exceptions = [], known = []) =>
-  compileProtectionRules(new Set(blocked), new Set(exceptions), new Set(known))
+  compileProtectionRules(selectProtectionHosts(new Set(blocked), new Set(exceptions), new Set(known), 1_000))
 
 test('DNR patterns match exact HTTP(S) hosts and preserve authority boundaries', () => {
   const [rule] = compile(['example.test'])
@@ -20,8 +20,20 @@ test('DNR patterns match exact HTTP(S) hosts and preserve authority boundaries',
   for (const url of [
     'https://sub.example.test/', 'https://example.test.other.test/',
     'https://notexample.test/', 'https://example.test@other.test/',
-    'https://other.test/example.test/', 'ftp://example.test/'
+    'https://other.test/example.test/', 'ftp://example.test/', 'ws://example.test/', 'wss://example.test/'
   ]) assert.equal(filter.test(url), false, url)
+})
+
+test('candidate selection counts distinct hosts after exceptions and stops at the quota', () => {
+  assert.deepEqual(selectProtectionHosts(new Set(['excluded.test', 'a.test']), new Set(['excluded.test']),
+    new Set(['a.test', 'b.test']), 2), ['a.test', 'b.test'])
+  assert.deepEqual(selectProtectionHosts(new Set(['excluded.test']), new Set(['excluded.test']), [], -1), [])
+  function* catalog() {
+    yield 'b.test'
+    yield 'c.test'
+    throw new Error('read beyond the quota')
+  }
+  assert.equal(selectProtectionHosts(new Set(['a.test']), new Set(), catalog(), 2), null)
 })
 
 test('normalization supports IDN, IPv4, IPv6 and localhost without IP prefix collisions', () => {

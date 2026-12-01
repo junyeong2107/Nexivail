@@ -45,6 +45,16 @@ function matchesStoredLists(saved, lists) {
   })
 }
 
+function protectionIntent(result, { domainLists, verifiedLists }) {
+  const enabled = result[PROTECTION_ENABLED_KEY]
+  return {
+    enabled: enabled === undefined || typeof enabled === 'boolean' ? enabled : null,
+    listsPresent: result[DOMAIN_LISTS_KEY] !== undefined,
+    listsPartial: domainLists.userListsPartial === true,
+    verifiedLists
+  }
+}
+
 export function createSettingsStore(area) {
   let cached
   let generation = 0
@@ -80,14 +90,8 @@ export function createSettingsStore(area) {
     async getProtectionSettings() {
       const startedAt = generation
       const result = await area.get([PROTECTION_ENABLED_KEY, DOMAIN_LISTS_KEY])
-      const saved = result[DOMAIN_LISTS_KEY]
-      const { domainLists, verifiedLists } = verifyDomainLists(saved, startedAt)
-      return {
-        enabled: result[PROTECTION_ENABLED_KEY],
-        listsPresent: saved !== undefined,
-        listsPartial: domainLists.userListsPartial === true,
-        verifiedLists
-      }
+      const lists = verifyDomainLists(result[DOMAIN_LISTS_KEY], startedAt)
+      return protectionIntent(result, lists)
     },
     async setProtectionEnabled(enabled, createEmptyLists) {
       if (typeof enabled !== 'boolean') throw new TypeError('protectionEnabled must be a boolean')
@@ -97,12 +101,18 @@ export function createSettingsStore(area) {
       await area.set(values)
       if (createEmptyLists) invalidateDomainLists()
     },
-    async getSettings() {
+    async getSettings({ includeProtectionIntent = false } = {}) {
       // 한 번 읽은 스냅샷을 검증하며, Set은 Worker 안에서 목록 대조에만 재사용한다.
       const startedAt = generation
-      const result = await area.get([HOST_SIGNALS_KEY, DOMAIN_LISTS_KEY])
+      const keys = [HOST_SIGNALS_KEY, DOMAIN_LISTS_KEY]
+      if (includeProtectionIntent) keys.push(PROTECTION_ENABLED_KEY)
+      const result = await area.get(keys)
       const lists = verifyDomainLists(result[DOMAIN_LISTS_KEY], startedAt)
-      return { showHostSignals: hostSignalSetting(result[HOST_SIGNALS_KEY]), ...lists }
+      return {
+        showHostSignals: hostSignalSetting(result[HOST_SIGNALS_KEY]),
+        ...lists,
+        ...(includeProtectionIntent ? { protectionIntent: protectionIntent(result, lists) } : {})
+      }
     },
     async getHostSignals() {
       const result = await area.get(HOST_SIGNALS_KEY)
@@ -124,7 +134,9 @@ export function createSettingsStore(area) {
       }
       // 두 목록을 모두 검증한 후 한 번에 저장한다.
       await area.set({ [DOMAIN_LISTS_KEY]: domainLists })
-      invalidateDomainLists()
+      // 같은 정규화 목록을 저장한 경우 Set을 보존하되, 먼저 시작한 읽기는 캐시를 덮지 못하게 한다.
+      if (cached && !cached.unconfigured && matchesStoredLists(domainLists, cached.snapshot.domainLists)) generation++
+      else invalidateDomainLists()
       return domainLists
     }
   }

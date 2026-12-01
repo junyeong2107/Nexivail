@@ -22,8 +22,13 @@
   "protection_disabled": { "message": "Domain blocking is off." },
   "protection_needsRepair": { "message": "Protection settings need repair. Chrome keeps any previously applied rules." },
   "protection_unverified": { "message": "The current protection state could not be verified." },
+  "protection_updating": { "message": "Protection settings are changing. Check again to confirm the applied rules." },
   "protection_updateFailed": { "message": "Chrome could not update protection. Previously applied rules remain in place." },
   "protection_unsupportedRule": { "message": "Chrome does not support one or more requested rules. Review the host lists or turn protection off." },
+  "protectionUnsupportedHost": {
+    "message": "Chrome cannot apply the rule for $HOST$. Review this host and save the list again. Previous rules remain in place.",
+    "placeholders": { "host": { "content": "$1" } }
+  },
   "protection_quotaExceeded": { "message": "The rule limit was exceeded. Reduce the block list or turn protection off." },
   "protectionRuleCount": {
     "message": "Installed domain block rules: $COUNT$",

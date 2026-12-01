@@ -146,17 +146,20 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   const url = `chrome-extension://${id}/popup/index.html`
   let listener
   let storageListener
+  let installedListener
+  let startupListener
+  let ruleReads = 0
   let writes = 0
   const blockedDomains = ['blocked.example.test']
   const chromeMock = {
     runtime: {
       id,
       getURL: path => `chrome-extension://${id}/${path}`,
-      onInstalled: { addListener() {} },
-      onStartup: { addListener() {} },
+      onInstalled: { addListener(callback) { installedListener = callback } },
+      onStartup: { addListener(callback) { startupListener = callback } },
       onMessage: { addListener(callback) { listener = callback } }
     },
-    declarativeNetRequest: { async getDynamicRules() { return [] } },
+    declarativeNetRequest: { async getDynamicRules() { ruleReads++; return [] } },
     storage: {
       local: {
         async get() { return { domainLists: { blockedDomains: [...blockedDomains], exceptionDomains: [] } } },
@@ -196,8 +199,12 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   const first = await inspect({})
   assert.equal(first.data.protection.state, 'disabled')
   assert.deepEqual(first.data.domainLists.blockedDomains, blockedDomains)
+  assert.doesNotMatch(JSON.stringify(first), /protectionIntent|verifiedLists/)
+  installedListener({ reason: 'update' })
+  startupListener()
   const refresh = await inspect({ includeDomainLists: false })
   assert.deepEqual(refresh, { ok: true, data: { ...first.data, domainLists: {} } })
+  assert.equal(ruleReads, 1)
   storageListener({ domainLists: {} }, 'sync')
   storageListener({ showHostSignals: {} }, 'local')
   assert.strictEqual((await inspect({})).data.domainLists, first.data.domainLists)

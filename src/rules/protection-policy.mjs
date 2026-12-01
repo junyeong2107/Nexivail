@@ -6,6 +6,7 @@ export const MAX_REGEX_RULES = 1_000
 export const MAX_DYNAMIC_RULES = 30_000
 
 // 리소스 종류를 명시해 Chrome 기본값에서 빠지는 최상위 탐색도 포함한다.
+// websocket은 Chrome의 리소스 종류이며, HTTP(S) 스킴 필터가 ws·wss는 제외한다.
 export const WEB_RESOURCE_TYPES = Object.freeze([
   'main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object',
   'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'webtransport', 'webbundle', 'other'

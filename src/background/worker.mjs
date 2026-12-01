@@ -6,13 +6,10 @@ const settings = createSettingsStore(chrome.storage.local)
 const protection = createRuleManager(chrome.declarativeNetRequest, settings)
 const popupUrl = chrome.runtime.getURL('popup/index.html')
 const handlers = {
-  async inspect(message) {
-    const [inspection, protectionState] = await Promise.all([
-      inspectActiveTab(chrome.tabs, settings, { includeDomainLists: message.includeDomainLists !== false }),
-      protection.getStatus()
-    ])
-    return { ...inspection, protection: protectionState }
-  },
+  inspect: message => inspectActiveTab(chrome.tabs, settings, {
+    includeDomainLists: message.includeDomainLists !== false,
+    resolveProtection: protection.getStatusForInspection
+  }),
   setHostSignals: message => settings.setHostSignals(message.value),
   setDomainLists: message => protection.setDomainLists(message.value),
   setProtectionEnabled: message => protection.setEnabled(message.value),
@@ -26,8 +23,8 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (listsChanged) settings.invalidateDomainLists()
   if (listsChanged || Object.hasOwn(changes, PROTECTION_ENABLED_KEY)) void protection.settingsChanged()
 })
-chrome.runtime.onInstalled.addListener(() => { void protection.refresh() })
-chrome.runtime.onStartup.addListener(() => { void protection.refresh() })
+chrome.runtime.onInstalled.addListener(() => { void protection.initialize() })
+chrome.runtime.onStartup.addListener(() => { void protection.initialize() })
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender?.id !== chrome.runtime.id || sender.url !== popupUrl) return
@@ -46,4 +43,4 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 })
 
 // 이벤트가 중단된 직후 다시 깨어나도 저장 의도와 실제 브라우저 규칙을 확인한다.
-void protection.refresh()
+void protection.initialize()
