@@ -19,6 +19,16 @@ test('PSL resolves country, private, wildcard, exception and unknown suffix boun
   assert.equal(getDomainBoundary(idnHost).registrableDomain, idnHost.slice(4))
 })
 
+test('PSL selects the same boundaries with a deeply nested hostname', () => {
+  const prefix = 'a.'.repeat(110)
+  for (const [domain, publicSuffix] of [['tenant.github.io', 'github.io'], ['a.b.ck', 'b.ck'], ['www.ck', 'ck']]) {
+    assert.deepEqual(getDomainBoundary(prefix + domain), {
+      publicSuffix, registrableDomain: domain, subdomainDepth: 110
+    })
+  }
+  assert.equal(getDomainBoundary(prefix + 'example.test'), null)
+})
+
 test('normal country and protected subdomains do not get brand points', () => {
   for (const url of ['https://accounts.google.co.kr/signin', 'https://accounts.google.co.uk/signin',
     'https://obank.kbstar.co.kr/login', 'https://docs.github.com/authenticate',

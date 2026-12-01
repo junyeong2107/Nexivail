@@ -15,9 +15,12 @@ export function getDomainBoundary(hostname) {
   rules ??= loadRules()
   const labels = hostname.split('.')
   let suffixSize = 0
+  let start = 0
   // ICANN과 PRIVATE를 함께 적용한다. 예외는 와일드카드보다 우선한다.
   for (let offset = 0; offset < labels.length; offset++) {
-    const suffix = labels.slice(offset).join('.')
+    // 접미사 후보마다 라벨 배열을 새로 만들지 않고 원래 호스트에서 비교한다.
+    const suffix = hostname.slice(start)
+    start += labels[offset].length + 1
     const size = labels.length - offset
     if (rules.exception.has(suffix)) {
       suffixSize = size - 1

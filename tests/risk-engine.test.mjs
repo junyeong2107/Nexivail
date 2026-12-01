@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { inspectActiveTab } from '../src/background/inspection.mjs'
-import { normalizeDomainList, normalizeWebUrl } from '../src/core/domain-validator.mjs'
+import { MAX_DOMAIN_LIST_LENGTH, normalizeDomainEntries, normalizeDomainList, normalizeWebUrl } from '../src/core/domain-validator.mjs'
 import { assessUrlRisk } from '../src/core/risk-engine.mjs'
 import { createSettingsStore } from '../src/storage/settings.mjs'
 
@@ -75,6 +75,28 @@ test('accepts 200 maximum-length DNS hosts with a trailing dot and CRLF separato
   assert.deepEqual(normalizeDomainList(names.map(host => `${host}.`).join('\r\n')), names)
   assert.throws(() => normalizeDomainList(Array(201).fill('example.test').join('\n')), TypeError)
   assert.equal(normalizeWebUrl(`https://${'a'.repeat(64)}.test/`).status, 'invalid')
+})
+
+test('sparse maximum-length lists keep trim, line separator and error precedence behavior', () => {
+  const entries = '\u00a0ExAmple.TEST. \t\r[::1]\r\n\u3000localhost \ufeff\n'
+  const sparse = '\n'.repeat(MAX_DOMAIN_LIST_LENGTH - entries.length) + entries
+  assert.deepEqual(normalizeDomainList(sparse), ['example.test', '[::1]', 'localhost'])
+  assert.throws(() => normalizeDomainList(sparse + '\n'), { message: 'Invalid domain list' })
+  const tooMany = 'invalid/path\r' + Array(200).fill('valid.example.test').join('\n')
+  assert.throws(() => normalizeDomainList(tooMany), { message: 'Too many domains' })
+  const idn = 'valid' + '\u00ad'.repeat(300) + '.example.test'
+  const stored = normalizeDomainEntries(['x'.repeat(500_000), idn, 'x'.repeat(20_000) + '.test'])
+  assert.deepEqual([...stored.domains], ['valid.example.test'])
+  assert.equal(stored.status, 'partial')
+})
+
+test('URL backslash validation stops at the first query or fragment delimiter', () => {
+  assert.equal(normalizeWebUrl('https://example.test/one\\two?ok#hash').status, 'invalid')
+  assert.equal(normalizeWebUrl('https://example.test/one?q=\\two#hash').status, 'ok')
+  assert.equal(normalizeWebUrl('https://example.test/one#hash\\two?query').status, 'ok')
+  const longPath = assessUrlRisk('https://example.test/' + 'x'.repeat(200_000) + '?q=\\example')
+  assert.ok(longPath.notChecked.includes('pathScanLimit'))
+  assert.equal(longPath.evidence.some(({ code }) => code === 'malformedEncoding'), false)
 })
 
 test('exact list matching has explicit precedence and leaves weighted evidence intact', () => {

@@ -19,8 +19,12 @@ export function normalizeWebUrl(rawUrl) {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return { status: 'unsupported' }
   // 브라우저 파서가 암묵적으로 고치는 웹 스킴·권한 구분자는 입력 검증에서 거부한다.
-  if (!/^https?:\/\/[^/?#\\]+/i.test(input) || input.split(/[?#]/, 1)[0].includes('\\')) {
-    return { status: 'invalid' }
+  if (!/^https?:\/\/[^/?#\\]+/i.test(input)) return { status: 'invalid' }
+  const backslash = input.indexOf('\\')
+  if (backslash !== -1) {
+    // 주소 전체를 분할하지 않고 쿼리·프래그먼트 전의 역슬래시만 검사한다.
+    const pathEnd = input.search(/[?#]/)
+    if (pathEnd === -1 || backslash < pathEnd) return { status: 'invalid' }
   }
 
   const hostname = url.hostname.replace(/\.$/, '')
@@ -42,8 +46,12 @@ function normalizeListHost(input) {
 
 export function normalizeDomainList(text) {
   if (typeof text !== 'string' || text.length > MAX_DOMAIN_LIST_LENGTH) throw new TypeError('Invalid domain list')
-  const lines = text.split(/\r\n|\n|\r/).map(line => line.trim()).filter(Boolean)
-  if (lines.length > MAX_LIST_ENTRIES) throw new TypeError('Too many domains')
+  const lines = []
+  // 빈 줄 배열을 만들지 않고 유효성 검사 전 최대 항목 수부터 확인한다.
+  for (const [line] of text.matchAll(/\S[^\r\n]*/g)) {
+    if (lines.length === MAX_LIST_ENTRIES) throw new TypeError('Too many domains')
+    lines.push(line.trimEnd())
+  }
 
   const hosts = new Set()
   for (const line of lines) {
