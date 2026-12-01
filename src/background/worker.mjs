@@ -15,7 +15,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // 배열이나 객체가 문자열로 강제 변환되어 핸들러 이름과 일치하지 않도록 한다.
   const type = message?.type
   if (typeof type !== 'string' || !Object.hasOwn(handlers, type)) return
-  const operation = handlers[type](message)
+  // 동기 예외와 비동기 실패를 같은 응답 형식으로 처리한다.
+  const operation = Promise.resolve().then(() => handlers[type](message))
 
   // API 오류 메시지에 포함될 수 있는 탭 정보는 UI나 로그로 전달하지 않는다.
   operation.then(

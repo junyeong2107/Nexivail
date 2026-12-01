@@ -97,7 +97,7 @@ test('exact list matching has explicit precedence and leaves weighted evidence i
 test('storage validates both lists before writing and keeps previous settings on failure', async () => {
   const data = { showHostSignals: false }
   const storage = createSettingsStore({
-    async get(key) { return { [key]: data[key] } },
+    async get(keys) { return Object.fromEntries([keys].flat().map(key => [key, data[key]])) },
     async set(values) { Object.assign(data, values) }
   })
   assert.deepEqual(await storage.getDomainLists(), { blockedDomains: [], exceptionDomains: [] })

@@ -1,10 +1,9 @@
 import { protectedBrands } from '../rules/domain-catalog.mjs'
+import { BRAND_RULE_ORDER, BRAND_RULE_POINTS } from '../rules/risk-policy.mjs'
 import { decodeLabel, unicodeSkeleton } from './idn.mjs'
 
 const AUTH_WORD = /(?:^|[^\p{L}\p{N}])(?:login|log-in|signin|sign-in|verify|verification|password|recover|recovery|reset|authenticate|account|payment|payments|billing|checkout|로그인|인증|복구|결제)(?:$|[^\p{L}\p{N}])/iu
 const ASCII_LOOKALIKES = { 0: 'o', 1: 'l', 3: 'e', 4: 'a', 5: 's' }
-const BRAND_RULE_POINTS = { embedded: 45, unicode: 45, auth: 45, typo: 30, path: 25 }
-const BRAND_RULE_ORDER = Object.keys(BRAND_RULE_POINTS)
 
 function underDomain(host, domain) {
   return host === domain || host.endsWith(`.${domain}`)
@@ -14,18 +13,22 @@ function differsByOneEdit(label, brand) {
   if (!/^[a-z0-9]+$/.test(label) || label === brand || Math.abs(label.length - brand.length) > 1) return false
   let offset = 0
   while (label[offset] === brand[offset]) offset++
-  if (label.length === brand.length) return label.slice(offset + 1) === brand.slice(offset + 1)
+  if (label.length === brand.length) {
+    if (label.slice(offset + 1) === brand.slice(offset + 1)) return true
+    // 인접한 두 문자의 순서 변경만 한 번의 편집으로 인정한다.
+    return label[offset] === brand[offset + 1] && label[offset + 1] === brand[offset] &&
+      label.slice(offset + 2) === brand.slice(offset + 2)
+  }
   const [shorter, longer] = label.length < brand.length ? [label, brand] : [brand, label]
   return shorter.slice(offset) === longer.slice(offset + 1)
 }
 
-function brandReason(brand, hostname, words, authContext, registrableLabel, pathHost) {
+function brandReason(brand, hostname, words, authContext, registrableLabel, pathHost, authTokens) {
   if (brand.domains.some(domain => underDomain(hostname, domain))) return null
   if (brand.domains.some(domain => `.${hostname}.`.includes(`.${domain}.`))) return 'embedded'
   if (words.some(({ word, skeleton }) => skeleton === brand.token && word !== skeleton)) return 'unicode'
   if (!authContext) return null
-  if (words.some(({ skeleton }) =>
-    skeleton.replace(/[01345]/g, digit => ASCII_LOOKALIKES[digit]) === brand.token)) return 'auth'
+  if (authTokens.has(brand.token)) return 'auth'
   // 흔한 철자 유사성은 등록 도메인의 라벨과 인증 문맥이 모두 맞을 때만 사용한다.
   if (registrableLabel && differsByOneEdit(registrableLabel, brand.token)) return 'typo'
   if (pathHost && brand.domains.some(domain => underDomain(pathHost, domain))) return 'path'
@@ -37,13 +40,20 @@ function imitateBrand(hostname, labels, authContext, registrableLabel, pathHost)
     word,
     skeleton: unicodeSkeleton(word)
   }))
-  const candidates = protectedBrands.flatMap(brand => {
-    const reason = brandReason(brand, hostname, words, authContext, registrableLabel, pathHost)
-    return reason ? [{ brand: brand.name, reason, points: BRAND_RULE_POINTS[reason] }] : []
-  })
-  // 카탈로그 순서와 관계없이 가장 강한 사칭 근거 하나를 선택한다.
-  candidates.sort((a, b) => b.points - a.points || BRAND_RULE_ORDER.indexOf(a.reason) - BRAND_RULE_ORDER.indexOf(b.reason))
-  return candidates[0] ?? null
+  // 치환 결과는 브랜드마다 다시 계산하지 않는다. Unicode 근거에는 치환 전 값을 사용한다.
+  const authTokens = authContext ? new Set(words.map(({ skeleton }) =>
+    skeleton.replace(/[01345]/g, digit => ASCII_LOOKALIKES[digit]))) : null
+  let best = null
+  for (const brand of protectedBrands) {
+    const reason = brandReason(brand, hostname, words, authContext, registrableLabel, pathHost, authTokens)
+    if (!reason) continue
+    // 동일 근거의 동점에서도 카탈로그 순서가 표시되는 브랜드를 바꾸지 않는다.
+    const rank = BRAND_RULE_ORDER.indexOf(reason)
+    if (!best || rank < best.rank || (rank === best.rank && brand.name < best.brand)) {
+      best = { brand: brand.name, reason, rank }
+    }
+  }
+  return best ? { brand: best.brand, reason: best.reason, points: BRAND_RULE_POINTS[best.reason] } : null
 }
 
 export function findPhishingContext({ hostname, isIp }, boundary, { decodedPath, punctuation }) {

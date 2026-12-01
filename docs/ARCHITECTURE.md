@@ -20,7 +20,7 @@ Nexivail/
       phishing-detector.mjs  브랜드 사칭 및 인증 문맥 확인
       risk-engine.mjs        근거별 점수와 목록 우선순위
       url-structure.mjs      길이, 포트, 경로 인코딩과 특수문자 확인
-    rules/                   보호 도메인, 알려진 위험 목록, PSL 스냅샷
+    rules/                   점수 정책, 보호 도메인, 위험 목록, PSL 스냅샷
     storage/                 설정 기본값, 검증 및 로컬 저장
     assets/                  아이콘과 공용 디자인 리소스 예정
     _locales/{en,ko}/        Chrome i18n 문자열
@@ -38,6 +38,8 @@ Chrome에서 압축 해제된 확장을 로드할 때 `src/`를 선택한다. �
 
 Worker는 같은 확장의 팝업 URL에서 보낸 허용된 문자열 메시지만 수신한다. 확장 페이지와 Worker에는 로컬 스크립트만 허용하는 CSP를 적용하고 객체 로드, 스크립트 연결, 베이스 URL 지정과 기본 폼 전송을 제한한다. 런타임에는 네트워크 감시 이벤트, 규칙 등록, 활동 기록 경로가 없다.
 
+`getSettings()`가 표시 옵션과 도메인 목록을 일괄 읽는다. 정규화·검증한 Set은 같은 검사 요청의 정책 대조에만 재사용하며 팝업에는 설정 배열만 반환한다. Worker 재실행 시 저장 데이터를 다시 읽고 검증한다. 호스트 목록은 정확한 호스트끼리 비교하며 PSL 경계는 별도의 분석 정보다. 점수와 수준 기준은 `src/rules/risk-policy.mjs`에 있다.
+
 웹 스토어 ZIP에는 Manifest와 실행에 필요한 코드, 팝업 리소스, 번역만 담는다. 파일 목록과 생성 명령은 [README의 출시 절차](../README.md#출시)에 있다.
 
 ## 확장 설계
@@ -53,3 +55,5 @@ Worker는 같은 확장의 팝업 URL에서 보낸 허용된 문자열 메시지
 향후 권한은 해당 기능을 구현할 때 추가한다. 모든 분석과 차단은 브라우저 내에서 처리할 수 있는 방식을 우선하며, 규칙 검증에는 예약 도메인이나 루프백 주소를 사용한다.
 
 [Phase 2 완료 보고서](PHASE_2_REPORT.md) · [1~3단계 이전 검증 기록](VERIFICATION_REPORT.md)
+
+[호환성](COMPATIBILITY.md) · [의존성과 라이선스](DEPENDENCIES.md) · [Phase 2.5 검증 보고서](REFACTORING_REPORT.md)

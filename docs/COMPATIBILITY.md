@@ -1,0 +1,16 @@
+# 호환성
+
+최소 지원 버전은 **Chrome 123**이다. 이는 확장 실행 하한이며, 일상 사용에는 보안 지원이 제공되는 최신 Chrome을 사용한다. Chrome for Testing 123.0.6312.122와 설치된 Chrome 158.0.8127.37에서 압축 해제 확장을 확인했다.
+
+| 사용 기술 | 지원과 판단 |
+| --- | --- |
+| MV3, 모듈 Worker, CSP | MV3는 Chrome 88부터 제공된다. Manifest의 `background.type: module`과 정적 ESM import를 사용한다. Worker가 재시작해도 최상위 리스너를 등록하고 저장소를 다시 읽는다. [Service Worker](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/basics) · [생명주기](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle) |
+| `activeTab`, `tabs.query` | 한시적 `activeTab` 권한으로 접근 가능한 주소만 읽는다. `tabs.query`의 Promise는 Chrome 88 이상, `pendingUrl`은 Chrome 79 이상에서 문서화됐다. 추가 `tabs`·호스트 권한을 요구하지 않는다. [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) · [Tabs API](https://developer.chrome.com/docs/extensions/reference/api/tabs) |
+| `storage.local.get/set` | MV3 Storage Promise는 Chrome 95 이상이다. Chrome 123 실환경에서 배열 키 일괄 읽기, 저장, 팝업 재로딩 후 복원을 확인했다. `setAccessLevel`은 Chrome 102 이상이다. 현재 Content Script가 없어 접근 수준 변경은 추가하지 않았다. [Storage API](https://developer.chrome.com/docs/extensions/reference/api/storage) · [Chrome 95의 Storage 변경](https://developer.chrome.com/docs/extensions/whats-new#chrome_95_promise_support_for_storage_api) |
+| `chrome.runtime.sendMessage()` 및 `onMessage` | 확장 컨텍스트 송신 Promise는 Chrome 99 이상이다. 수신부는 `sendResponse()`와 리터럴 `return true`를 사용한다. Chrome 148 이후 `browser` 네임스페이스와 리스너 Promise가 제공되지만 후자는 순차 배포가 명시되어 있다. `chrome`과 기존 비동기 응답 방식은 계속 지원된다. [Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/messaging) · [Runtime API](https://developer.chrome.com/docs/extensions/reference/api/runtime) · [browser 전환](https://developer.chrome.com/docs/extensions/develop/concepts/browser-namespace) |
+| JavaScript 및 DOM | `Object.hasOwn`은 Chrome 93 이상이다. `URL`, `normalize`, Unicode 속성 정규식, `replaceAll`, 옵셔널 체이닝, `textContent`, `replaceChildren`과 `i18n`을 쓰는 팝업·Worker 경로는 Chrome 123 실환경에서 확인했다. [Object.hasOwn 호환성 데이터](https://web-platform-dx.github.io/web-features-explorer/features/object-hasown/) · [i18n](https://developer.chrome.com/docs/extensions/reference/api/i18n) |
+| 팝업 스타일 | `color-scheme`과 `light-dark()`를 사용한다. 최종 하한은 `light-dark()`를 지원하는 Chrome 123으로 정했고 Manifest에 명시했다. Chrome 123에서 기능 지원과 실제 팝업 스타일 적용을 확인했다. [Chrome 123](https://developer.chrome.com/blog/new-in-chrome-123) · [Manifest의 지원 버전](https://developer.chrome.com/docs/extensions/reference/manifest/minimum-chrome-version) |
+
+Chrome 123에서는 실제 팝업·메시지·Storage에 합성 탭 데이터를 공급했다. Chrome 158에서는 같은 회귀 경로와 루프백 활성 탭 동작, Worker 중지 후 재시작 경로를 분리해서 확인했다. 공개 사이트, 다른 확장과의 동시 사용, 스토어 설치 패키지는 이번에 검증하지 않았다.
+
+로컬 IntelliJ IDEA의 JDK 21 설정은 유지했다. 개발·테스트는 Node.js 24.23.0 LTS가 기본이며 26.14.0 LTS에서도 검증했다. Node는 브라우저 런타임이나 배포 ZIP의 의존성이 아니다. [Node.js 릴리스 정책](https://nodejs.org/en/about/previous-releases)

@@ -6,8 +6,9 @@ export const MAX_LIST_ENTRIES = 200
 export const MAX_DOMAIN_LIST_LENGTH = MAX_LIST_ENTRIES * (MAX_HOST_LENGTH + 3)
 
 export function normalizeWebUrl(rawUrl) {
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return { status: 'unavailable' }
+  if (typeof rawUrl !== 'string') return { status: 'unavailable' }
   const input = rawUrl.trim()
+  if (!input) return { status: 'unavailable' }
   if (/[\u0000-\u0020\u007f]/.test(input)) return { status: 'invalid' }
 
   let url
@@ -60,7 +61,8 @@ export function normalizeDomainEntries(values, limit = Infinity) {
   const domains = new Set()
   let partial = values.length > limit
   // 저장 데이터의 잘못된 항목은 제외하고 유효한 호스트 일치는 유지한다.
-  for (const value of values.slice(0, limit)) {
+  for (let i = 0; i < Math.min(values.length, limit); i++) {
+    const value = values[i]
     const hostname = typeof value === 'string' && value.length <= MAX_DOMAIN_LIST_LENGTH
       ? normalizeListHost(value) : null
     if (hostname) domains.add(hostname)

@@ -60,8 +60,7 @@ test('inspection queries the active tab and applies local settings', async () =>
   }
   const domainLists = { blockedDomains: [], exceptionDomains: [] }
   const settings = {
-    async getHostSignals() { return false },
-    async getDomainLists() { return domainLists }
+    async getSettings() { return { showHostSignals: false, domainLists } }
   }
   assert.deepEqual(await inspectActiveTab(tabs, settings), {
     result: { status: 'ok', hostname: '127.0.0.1', scheme: 'http', signals: ['http'] },
@@ -80,8 +79,7 @@ test('inspection queries the active tab and applies local settings', async () =>
 test('browser API failures reach the worker without embedding input in the result', async () => {
   const error = new Error('API unavailable')
   await assert.rejects(inspectActiveTab({ async query() { throw error } }, {
-    async getHostSignals() { return true },
-    async getDomainLists() { return { blockedDomains: [], exceptionDomains: [] } }
+    async getSettings() { return { showHostSignals: true, domainLists: { blockedDomains: [], exceptionDomains: [] } } }
   }), error)
   const store = createSettingsStore({
     async get() { throw error },
@@ -98,8 +96,10 @@ test('captured active tab does not change while local settings are loading', asy
   const inspection = inspectActiveTab({
     async query() { return [{ url: activeUrl }] }
   }, {
-    getHostSignals: () => pendingSettings,
-    async getDomainLists() { return { blockedDomains: [], exceptionDomains: [] } }
+    getSettings: async () => ({
+      showHostSignals: await pendingSettings,
+      domainLists: { blockedDomains: [], exceptionDomains: [] }
+    })
   })
   activeUrl = 'https://second.example.test/'
   finishSettings(true)
@@ -112,8 +112,7 @@ test('navigation to a different pending URL withholds the previous page result',
       return [{ url: 'https://previous.example.test/', pendingUrl: 'https://next.example.test/' }]
     }
   }, {
-    async getHostSignals() { return true },
-    async getDomainLists() { return { blockedDomains: [], exceptionDomains: [] } }
+    async getSettings() { return { showHostSignals: true, domainLists: { blockedDomains: [], exceptionDomains: [] } } }
   })
   assert.deepEqual(result, { status: 'unavailable' })
   assert.deepEqual(risk, {
@@ -162,4 +161,10 @@ test('worker only accepts expected popup messages and keeps browser errors priva
     assert.equal(listener({ type: 'setHostSignals', value: true }, sender, resolve), true))
   assert.deepEqual(response, { ok: false })
   assert.equal(writes, 1)
+  Object.defineProperty(chromeMock, 'tabs', {
+    get() { throw new Error('private synchronous Chrome error') }
+  })
+  const synchronousFailure = await new Promise(resolve =>
+    assert.equal(listener({ type: 'inspect' }, sender, resolve), true))
+  assert.deepEqual(synchronousFailure, { ok: false })
 })

@@ -3,13 +3,36 @@ import { MAX_LIST_ENTRIES, normalizeDomainEntries, normalizeDomainList } from '.
 const HOST_SIGNALS_KEY = 'showHostSignals'
 const DOMAIN_LISTS_KEY = 'domainLists'
 
+function hostSignalSetting(value) {
+  // 누락되거나 형식이 다른 저장값에는 기본 설정을 적용한다.
+  return typeof value === 'boolean' ? value : true
+}
+
+function readDomainLists(lists) {
+  const blocked = normalizeDomainEntries(lists?.blockedDomains, MAX_LIST_ENTRIES)
+  const exceptions = normalizeDomainEntries(lists?.exceptionDomains, MAX_LIST_ENTRIES)
+  const invalidContainer = lists !== undefined &&
+    (lists === null || typeof lists !== 'object' || Array.isArray(lists))
+  return {
+    domainLists: {
+      blockedDomains: [...blocked.domains],
+      exceptionDomains: [...exceptions.domains],
+      ...(invalidContainer || blocked.partial || exceptions.partial ? { userListsPartial: true } : {})
+    },
+    verifiedLists: { blocked, exceptions }
+  }
+}
+
 export function createSettingsStore(area) {
   return {
+    async getSettings() {
+      // 한 번 읽은 스냅샷을 검증하며, Set은 Worker 안에서 목록 대조에만 재사용한다.
+      const result = await area.get([HOST_SIGNALS_KEY, DOMAIN_LISTS_KEY])
+      return { showHostSignals: hostSignalSetting(result[HOST_SIGNALS_KEY]), ...readDomainLists(result[DOMAIN_LISTS_KEY]) }
+    },
     async getHostSignals() {
       const result = await area.get(HOST_SIGNALS_KEY)
-      const value = result[HOST_SIGNALS_KEY]
-      // 누락되거나 형식이 다른 저장값에는 기본 설정을 적용한다.
-      return typeof value === 'boolean' ? value : true
+      return hostSignalSetting(result[HOST_SIGNALS_KEY])
     },
     async setHostSignals(value) {
       if (typeof value !== 'boolean') throw new TypeError('showHostSignals must be a boolean')
@@ -17,16 +40,7 @@ export function createSettingsStore(area) {
     },
     async getDomainLists() {
       const result = await area.get(DOMAIN_LISTS_KEY)
-      const lists = result[DOMAIN_LISTS_KEY]
-      const blocked = normalizeDomainEntries(lists?.blockedDomains, MAX_LIST_ENTRIES)
-      const exceptions = normalizeDomainEntries(lists?.exceptionDomains, MAX_LIST_ENTRIES)
-      const invalidContainer = lists !== undefined &&
-        (lists === null || typeof lists !== 'object' || Array.isArray(lists))
-      return {
-        blockedDomains: [...blocked.domains],
-        exceptionDomains: [...exceptions.domains],
-        ...(invalidContainer || blocked.partial || exceptions.partial ? { userListsPartial: true } : {})
-      }
+      return readDomainLists(result[DOMAIN_LISTS_KEY]).domainLists
     },
     async setDomainLists(values) {
       const domainLists = {
