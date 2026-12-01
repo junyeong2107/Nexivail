@@ -4,12 +4,16 @@ import { createSettingsStore } from '../storage/settings.mjs'
 const settings = createSettingsStore(chrome.storage.local)
 const popupUrl = chrome.runtime.getURL('popup/index.html')
 const handlers = {
-  inspect: () => inspectActiveTab(chrome.tabs, settings),
+  inspect: message => inspectActiveTab(chrome.tabs, settings, { includeDomainLists: message.includeDomainLists !== false }),
   setHostSignals: message => settings.setHostSignals(message.value),
   setDomainLists: message => settings.setDomainLists(message.value)
 }
 
 // Worker가 중지 후 다시 시작되어도 이벤트를 받을 수 있도록 최상위에서 등록한다.
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === 'local' && Object.hasOwn(changes, 'domainLists')) settings.invalidateDomainLists()
+})
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender?.id !== chrome.runtime.id || sender.url !== popupUrl) return
   // 배열이나 객체가 문자열로 강제 변환되어 핸들러 이름과 일치하지 않도록 한다.

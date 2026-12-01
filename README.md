@@ -81,13 +81,13 @@ New-Item -ItemType Directory -Path dist -Force | Out-Null
 tar.exe -a -cf dist/Nexivail.zip -C src manifest.json `
   background/worker.mjs background/inspection.mjs core/url-analyzer.mjs `
   core/domain-validator.mjs core/idn.mjs core/phishing-detector.mjs core/risk-engine.mjs rules/domain-catalog.mjs `
-  core/domain-boundary.mjs core/url-structure.mjs rules/public-suffix-list.mjs rules/risk-policy.mjs `
+  core/domain-boundary.mjs core/url-structure.mjs rules/public-suffix-rules.mjs rules/risk-policy.mjs `
   storage/settings.mjs popup/index.html popup/popup.css popup/popup.mjs `
   _locales/en/messages.json _locales/ko/messages.json
 tar.exe -tf dist/Nexivail.zip
 ```
 
-목록에 파일 19개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. 번들 PSL 모듈에 MPL 2.0 고지가 포함된다. `.git/`, `.idea/`, 테스트, 프로젝트 문서, 폴더의 README는 로컬 개발용이다. 실행 파일이나 리소스를 추가할 때는 위 목록도 갱신한다. [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
+목록에 파일 19개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. 번들 PSL 모듈에 MPL 2.0 고지가 포함된다. PSL 원본과 생성기는 저장소에서 확인할 수 있다. `.git/`, `.idea/`, 테스트, 프로젝트 문서, 폴더의 README는 로컬 개발용이다. 실행 파일이나 리소스를 추가할 때는 위 목록도 갱신한다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
 
 로컬 개발과 현재 기능의 운영에 별도 비용이 없다. Chrome 웹 스토어에서 처음 발행할 개발자 계정에는 일회성 등록비가 있다. [개발자 등록 안내](https://developer.chrome.com/docs/webstore/register)
 

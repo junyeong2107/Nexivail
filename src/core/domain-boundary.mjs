@@ -1,18 +1,14 @@
-import { publicSuffixList } from '../rules/public-suffix-list.mjs'
+import { exact, exception, wildcard } from '../rules/public-suffix-rules.mjs'
 
 let rules
 
 function loadRules() {
-  const compiled = { exact: new Set(), wildcard: new Set(), exception: new Set() }
-  for (const line of publicSuffixList.split('\n')) {
-    const rule = line.trim().split(/\s/, 1)[0]
-    if (!rule || rule.startsWith('//')) continue
-    const type = rule.startsWith('!') ? 'exception' : rule.startsWith('*.') ? 'wildcard' : 'exact'
-    const name = rule.replace(/^(?:!|\*\.)/, '')
-    const asciiName = /^[a-z0-9.-]+$/.test(name) ? name : new URL(`https://${name}/`).hostname
-    compiled[type].add(asciiName)
+  // 전처리한 ASCII 규칙을 최초 DNS 검사에서만 조회용 Set으로 만든다.
+  return {
+    exact: new Set(exact.split('\n')),
+    wildcard: new Set(wildcard.split('\n')),
+    exception: new Set(exception.split('\n'))
   }
-  return compiled
 }
 
 export function getDomainBoundary(hostname) {

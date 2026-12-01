@@ -48,21 +48,33 @@ function decodeSegment(segment, mayBeTruncated) {
   }
 }
 
-export function inspectUrlStructure({ url, hostname, isIp, inputLength }) {
-  const path = url.pathname.slice(0, PATH_SCAN_LIMIT)
-  const pathLimited = url.pathname.length > PATH_SCAN_LIMIT
+function inspectPathEncoding(path, pathLimited) {
   // 쿼리·프래그먼트는 검사하지 않고 경로는 세그먼트마다 최대 두 번만 디코딩한다.
   const nested = /%25[\da-f]{2}/i.test(path)
-  const decoded = path.split('/').map((segment, index, segments) => {
+  const segments = path.split('/')
+  let malformed = false
+  for (let index = 0; index < segments.length; index++) {
     const mayBeTruncated = pathLimited && index === segments.length - 1
-    const first = decodeSegment(segment, mayBeTruncated)
-    return nested && !first.malformed && /%[\da-f]{2}/i.test(first.text)
+    const first = decodeSegment(segments[index], mayBeTruncated)
+    const result = nested && !first.malformed && /%[\da-f]{2}/i.test(first.text)
       ? decodeSegment(first.text, mayBeTruncated)
       : first
-  })
-  const decodedPath = decoded.map(({ text }) => text).join('/')
-  const encodedDelimiters = path.match(/%(?:2f|3f|23|40|3a|5c)/gi)?.length ?? 0
-  const malformed = decoded.some(segment => segment.malformed)
+    segments[index] = result.text
+    malformed ||= result.malformed
+  }
+  const encoding = nested ? 'nestedEncoding'
+    : malformed ? 'malformedEncoding'
+    : (path.match(/%(?:2f|3f|23|40|3a|5c)/gi)?.length ?? 0) >= 2 ? 'encodedDelimiters' : null
+  return { decodedPath: segments.join('/'), encoding }
+}
+
+export function inspectUrlStructure({ url, hostname, isIp, inputLength }) {
+  const pathname = url.pathname
+  const path = pathname.slice(0, PATH_SCAN_LIMIT)
+  const pathLimited = pathname.length > PATH_SCAN_LIMIT
+  // 이스케이프가 없는 경로는 세그먼트 배열이나 디코딩이 필요 없다.
+  const { decodedPath, encoding } = path.includes('%') ? inspectPathEncoding(path, pathLimited)
+    : { decodedPath: path, encoding: null }
   const punctuation = decodedPath.match(/[!$&'()*+,;=:@]/g)?.length ?? 0
   const local = hostname === 'localhost' || hostname.endsWith('.localhost') || (isIp && isLocalIp(hostname))
   return {
@@ -71,8 +83,6 @@ export function inspectUrlStructure({ url, hostname, isIp, inputLength }) {
     longUrl: inputLength > LONG_URL_LENGTH,
     punctuation,
     unusualPort: Boolean(url.port && !local && url.port !== COMMON_PORTS[url.protocol]),
-    encoding: nested ? 'nestedEncoding'
-      : malformed ? 'malformedEncoding'
-      : encodedDelimiters >= 2 ? 'encodedDelimiters' : null
+    encoding
   }
 }

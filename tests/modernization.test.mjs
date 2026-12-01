@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import fs from 'node:fs'
-import { domainToASCII, domainToUnicode } from 'node:url'
+import { domainToASCII, domainToUnicode, fileURLToPath } from 'node:url'
+import { getDomainBoundary } from '../src/core/domain-boundary.mjs'
 import { decodeLabel } from '../src/core/idn.mjs'
 import { assessUrlRisk } from '../src/core/risk-engine.mjs'
 import { createSettingsStore } from '../src/storage/settings.mjs'
@@ -106,4 +108,109 @@ test('manifest entry resources, Chrome floor and translated evidence remain avai
     assert.ok(en[key]?.message && ko[key]?.message, key)
     assert.deepEqual(en[key].placeholders, ko[key].placeholders, key)
   }
+})
+
+test('verified domain lists are reused across Storage clones and rebuilt after changes or restart', async () => {
+  let data = { domainLists: { blockedDomains: ['first.example.test'], exceptionDomains: [] } }
+  let canSave = true
+  let reads = 0
+  const area = {
+    async get() { reads++; return structuredClone(data) },
+    async set(value) {
+      if (!canSave) throw new Error('Storage write failed')
+      data = structuredClone(value)
+    }
+  }
+  const store = createSettingsStore(area)
+  const first = await store.getSettings()
+  assert.strictEqual((await store.getSettings()).verifiedLists, first.verifiedLists)
+  assert.equal(reads, 2)
+  canSave = false
+  await assert.rejects(store.setDomainLists({ blockedDomains: 'second.example.test', exceptionDomains: '' }))
+  assert.strictEqual((await store.getSettings()).verifiedLists, first.verifiedLists)
+  canSave = true
+  await store.setDomainLists({ blockedDomains: 'second.example.test', exceptionDomains: '' })
+  const second = await store.getSettings()
+  assert.deepEqual(second.domainLists.blockedDomains, ['second.example.test'])
+  assert.notStrictEqual(second.verifiedLists, first.verifiedLists)
+  const restarted = await createSettingsStore(area).getSettings()
+  assert.deepEqual(restarted, second)
+  assert.notStrictEqual(restarted.verifiedLists, second.verifiedLists)
+
+  // 이벤트가 도착하기 전에도 실제 저장소가 바뀌면 이전 Set을 쓰지 않는다.
+  data.domainLists = { blockedDomains: ['second.example.test', 'x'.repeat(500_000)] }
+  const damaged = await store.getSettings()
+  assert.deepEqual(damaged.domainLists.userListIssues, [
+    { list: 'blockedDomains', status: 'partial' },
+    { list: 'exceptionDomains', status: 'missing' }
+  ])
+  assert.deepEqual([...damaged.verifiedLists.blocked.domains], ['second.example.test'])
+  assert.notStrictEqual((await store.getSettings()).verifiedLists, damaged.verifiedLists)
+  data.domainLists = { blockedDomains: ['second.example.test'], exceptionDomains: [] }
+  await store.getSettings()
+  data.domainLists = Object.assign([], data.domainLists)
+  assert.deepEqual((await store.getDomainLists()).userListIssues, [{ status: 'invalidContainer' }])
+})
+
+test('pending Storage reads cannot overwrite a newer verified domain snapshot', async () => {
+  const reads = []
+  const store = createSettingsStore({ get: () => new Promise(resolve => reads.push(resolve)) })
+  const state = entries => ({ domainLists: { blockedDomains: entries, exceptionDomains: [] } })
+  const old = store.getSettings()
+  store.invalidateDomainLists()
+  const newer = store.getSettings()
+  const overlapping = store.getSettings()
+  reads[1](state(['new.example.test']))
+  reads[2](state(['new.example.test']))
+  const fresh = await newer
+  assert.strictEqual((await overlapping).verifiedLists, fresh.verifiedLists)
+  reads[0](state(['old.example.test']))
+  assert.deepEqual((await old).domainLists.blockedDomains, ['old.example.test'])
+  const latest = store.getSettings()
+  reads[3](state(['new.example.test']))
+  assert.strictEqual((await latest).verifiedLists, fresh.verifiedLists)
+})
+
+test('overlapping settings writes use the latest persisted lists and retain host signal changes', async () => {
+  const data = {}
+  const writes = []
+  const store = createSettingsStore({
+    async get() { return structuredClone(data) },
+    set(value) {
+      return new Promise(resolve => writes.push(() => {
+        Object.assign(data, structuredClone(value))
+        resolve()
+      }))
+    }
+  })
+  const first = store.setDomainLists({ blockedDomains: 'first.example.test', exceptionDomains: '' })
+  const toggle = store.setHostSignals(false)
+  const second = store.setDomainLists({ blockedDomains: 'second.example.test', exceptionDomains: '' })
+  writes[0]()
+  writes[1]()
+  await Promise.all([first, toggle])
+  const original = await store.getSettings()
+  assert.equal(original.showHostSignals, false)
+  assert.deepEqual(original.domainLists.blockedDomains, ['first.example.test'])
+  writes[2]()
+  await second
+  const current = await store.getSettings()
+  assert.equal(current.showHostSignals, false)
+  assert.deepEqual([...current.verifiedLists.blocked.domains], ['second.example.test'])
+})
+
+test('the bundled PSL is reproducible and preserves public, private, wildcard and exception rules', () => {
+  const script = fileURLToPath(new URL('../scripts/prepare-psl.mjs', import.meta.url))
+  execFileSync(process.execPath, [script, '--check'])
+  const cases = [
+    ['www.example.co.uk', 'co.uk', 'example.co.uk', 1],
+    ['sample.github.io', 'github.io', 'sample.github.io', 0],
+    ['x.example.ck', 'example.ck', 'x.example.ck', 0],
+    ['a.www.ck', 'ck', 'www.ck', 1],
+    ['www.xn--85x722f.xn--55qx5d.cn', 'xn--55qx5d.cn', 'xn--85x722f.xn--55qx5d.cn', 1]
+  ]
+  for (const [hostname, publicSuffix, registrableDomain, subdomainDepth] of cases) {
+    assert.deepEqual(getDomainBoundary(hostname), { publicSuffix, registrableDomain, subdomainDepth }, hostname)
+  }
+  assert.equal(getDomainBoundary('example.test'), null)
 })

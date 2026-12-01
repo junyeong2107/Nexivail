@@ -148,7 +148,9 @@ function renderResult(result, risk) {
 async function inspect() {
   clearResult('loading')
   try {
-    const { result, risk, showHostSignals, domainLists } = await request('inspect')
+    const { result, risk, showHostSignals, domainLists } = await request('inspect', {
+      includeDomainLists: !loadedDomainLists
+    })
     savedHostSignals = showHostSignals
     ui.hostSignals.checked = showHostSignals
     // 다시 검사해도 사용자가 편집 중인 목록은 덮어쓰지 않는다.

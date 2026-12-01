@@ -134,23 +134,34 @@ test('missing stored lists reach the inspection result without dropping valid ex
   const unavailable = await inspectActiveTab({ async query() { return [] } }, store)
   assert.equal(unavailable.result.status, 'unavailable')
   assert.deepEqual(unavailable.domainLists.userListIssues, issues)
+  const refreshed = await inspectActiveTab({ async query() { return [{ url: 'https://blocked.example.test/' }] } },
+    store, { includeDomainLists: false })
+  assert.deepEqual(refreshed, {
+    ...checked, domainLists: { userListsPartial: true, userListIssues: issues }
+  })
 })
 
 test('worker only accepts expected popup messages and keeps browser errors private', async t => {
   const id = 'nexivail-test'
   const url = `chrome-extension://${id}/popup/index.html`
   let listener
+  let storageListener
   let writes = 0
+  const blockedDomains = ['blocked.example.test']
   const chromeMock = {
     runtime: {
       id,
       getURL: path => `chrome-extension://${id}/${path}`,
       onMessage: { addListener(callback) { listener = callback } }
     },
-    storage: { local: {
-      async get() { return {} },
-      async set() { writes++; throw new Error('private browser error') }
-    } }
+    storage: {
+      local: {
+        async get() { return { domainLists: { blockedDomains: [...blockedDomains], exceptionDomains: [] } } },
+        async set() { writes++; throw new Error('private browser error') }
+      },
+      onChanged: { addListener(callback) { storageListener = callback } }
+    },
+    tabs: { async query() { return [{ url: 'https://example.test/' }] } }
   }
   t.mock.method(chromeMock.runtime.onMessage, 'addListener')
   const previous = globalThis.chrome
@@ -175,6 +186,17 @@ test('worker only accepts expected popup messages and keeps browser errors priva
     assert.equal(listener({ type: 'setHostSignals', value: true }, sender, resolve), true))
   assert.deepEqual(response, { ok: false })
   assert.equal(writes, 1)
+  const inspect = message => new Promise(resolve =>
+    assert.equal(listener({ type: 'inspect', ...message }, sender, resolve), true))
+  const first = await inspect({})
+  assert.deepEqual(first.data.domainLists.blockedDomains, blockedDomains)
+  const refresh = await inspect({ includeDomainLists: false })
+  assert.deepEqual(refresh, { ok: true, data: { ...first.data, domainLists: {} } })
+  storageListener({ domainLists: {} }, 'sync')
+  storageListener({ showHostSignals: {} }, 'local')
+  assert.strictEqual((await inspect({})).data.domainLists, first.data.domainLists)
+  storageListener({ domainLists: {} }, 'local')
+  assert.notStrictEqual((await inspect({})).data.domainLists, first.data.domainLists)
   Object.defineProperty(chromeMock, 'tabs', {
     get() { throw new Error('private synchronous Chrome error') }
   })
