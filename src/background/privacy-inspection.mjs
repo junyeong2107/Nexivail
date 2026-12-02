@@ -3,13 +3,15 @@ import { analyzePrivacy } from '../core/privacy-analyzer.mjs'
 import { collectPrivacy } from '../content/privacy-inspector.mjs'
 
 const activeTab = async tabs => (await tabs.query({ active: true, lastFocusedWindow: true }))[0]
+const sameTab = (initial, current) => current?.id === initial.id && current.windowId === initial.windowId &&
+  current.url === initial.url && (!current.pendingUrl || current.pendingUrl === current.url)
 const mainFrame = result => Array.isArray(result) && result.length === 1 && result[0]?.frameId === 0 &&
   typeof result[0].documentId === 'string' && result[0].documentId.length > 0 && result[0].documentId.length <= 64
   ? result[0] : null
 
 export function createPrivacyInspection(tabs, scripting) {
   let running = false
-  return async () => {
+  return async ({ beforeDelivery } = {}) => {
     if (running) return { status: 'busy' }
     running = true
     let initial
@@ -36,11 +38,15 @@ export function createPrivacyInspection(tabs, scripting) {
       // 같은 URL로 문서를 교체한 경우도 식별자로 거른다. 확인 주입은 DOM을 읽지 않는다.
       if (changed) return { status: 'changed' }
       const confirmed = mainFrame(await scripting.executeScript({ ...injection, func: () => true }))
-      const current = await activeTab(tabs)
-      if (changed || !confirmed || confirmed.result !== true || confirmed.documentId !== scanned.documentId ||
-          current?.id !== initial.id || current.windowId !== initial.windowId || current.url !== initial.url ||
-          (current.pendingUrl && current.pendingUrl !== current.url)) return { status: 'changed' }
-      return analyzePrivacy({ hostname: page.hostname, scheme: page.url.protocol.slice(0, -1) }, scanned.result)
+      if (!confirmed || confirmed.result !== true || confirmed.documentId !== scanned.documentId ||
+          !sameTab(initial, await activeTab(tabs)) || changed) return { status: 'changed' }
+      const result = analyzePrivacy({ hostname: page.hostname, scheme: page.url.protocol.slice(0, -1) }, scanned.result)
+      // 기록 저장을 기다리는 동안에도 탐색·종료를 감시하고 응답 직전에 활성 탭을 다시 확인한다.
+      if (beforeDelivery) {
+        await beforeDelivery(() => changed ? { status: 'changed' } : result)
+        if (!changed && !sameTab(initial, await activeTab(tabs))) changed = true
+      }
+      return changed ? { status: 'changed' } : result
     } catch {
       return { status: changed ? 'changed' : 'denied' }
     } finally {

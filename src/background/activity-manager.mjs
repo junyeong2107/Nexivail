@@ -39,34 +39,49 @@ export function privacyOutcome({ status }) {
 
 export function createActivityRecorder(store) {
   return async (operation, failureType, notify) => {
-    let generation
-    try {
-      generation = await store.begin()
-    } catch {
-      notify('failed')
-    }
+    const ticket = (async () => {
+      try {
+        return await store.begin()
+      } catch {
+        notify('failed')
+        return null
+      }
+    })()
 
     let events
+    let finished = false
     // 저장소에는 도메인 목록이나 실제 검사 결과 대신 작업 코드만 전달한다.
-    const observe = generation ? (types, outcome) => {
-      events = types.map(type => ({ type, outcome: typeof outcome === 'function' ? outcome(type) : outcome }))
-    } : undefined
-    async function finish() {
-      if (!generation || !events?.length) return
+    const observe = (types, outcome) => {
       try {
-        if (await store.append(generation, events)) notify('saved')
+        const kinds = typeof types === 'function' ? types() : types
+        events = kinds.map(type => ({ type, outcome: typeof outcome === 'function' ? outcome(type) : outcome }))
+      } catch {
+        events = undefined
+        notify('failed')
+      }
+    }
+    async function finish(beforeWrite) {
+      if (finished) return
+      finished = true
+      const generation = await ticket
+      if (!generation) return
+      try {
+        beforeWrite?.()
+        if (events?.length && await store.append(generation, events)) notify('saved')
       } catch {
         notify('failed')
       }
     }
+    // 기록 조회가 막혀 있어도 검사 대상 탭 확인과 보호 적용을 즉시 시작한다.
+    let result
     try {
-      const result = await operation(observe)
-      await finish()
-      return result
+      result = await operation(observe, finish)
     } catch (error) {
       events = failureType ? [{ type: failureType, outcome: 'failed' }] : []
       await finish()
       throw error
     }
+    await finish()
+    return result
   }
 }

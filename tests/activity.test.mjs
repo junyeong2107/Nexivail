@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { ACTIVITY_KEY, createActivityStore } from '../src/storage/activity-store.mjs'
+import { ACTIVITY_KEY, ACTIVITY_MAX_JSON_BYTES, createActivityStore } from '../src/storage/activity-store.mjs'
 import { createActivityRecorder, protectionOutcome, filteringOutcome, privacyOutcome } from '../src/background/activity-manager.mjs'
 
 const DAY = 86_400_000
@@ -77,6 +77,19 @@ test('serialized commits enforce size, count, expiry and future timestamp limits
   assert.equal((await store.view()).count, 0)
 })
 
+test('the validated maximum record fits the UTF-8 byte policy including the storage envelope', async () => {
+  const { store, data, advance, now } = fixture()
+  advance(Number.MAX_SAFE_INTEGER - now())
+  await store.setEnabled(true)
+  const ticket = await store.begin()
+  const longest = [{ type: 'filteringRefresh', outcome: 'unverified' }]
+  for (let i = 0; i < 200; i++) await store.append(ticket, longest)
+  assert.equal(data().entries.length, 200)
+  assert.equal(Buffer.byteLength(JSON.stringify(data())), 16092)
+  assert.equal(Buffer.byteLength(JSON.stringify({ ...data(), enabled: false })), ACTIVITY_MAX_JSON_BYTES)
+  assert.ok(ACTIVITY_MAX_JSON_BYTES < 32 * 1024)
+})
+
 test('corrupt entries are pruned, corrupt enablement cannot write, and failures preserve the old state', async () => {
   const { store, data, replace, fail } = fixture()
   await store.setEnabled(true)
@@ -137,6 +150,54 @@ test('bounded activity queue rejects excess jobs and continues serving later req
   resolve({})
   assert.deepEqual(await Promise.all(jobs), Array(24).fill(null))
   assert.equal(await store.begin(), null)
+})
+
+test('a full activity queue reserves ordered space for deletion and disabling', async () => {
+  const { store, data } = fixture()
+  await store.setEnabled(true)
+  const old = await store.begin()
+  const event = [{ type: 'privacy', outcome: 'partial' }]
+  const jobs = Array.from({ length: 24 }, () => store.append(old, event))
+  await assert.rejects(store.append(old, event), /queue full/)
+  const deleting = store.clear()
+  const disabling = store.setEnabled(false)
+  await assert.rejects(store.clear(), /queue full/)
+  assert.ok((await Promise.all(jobs)).every(Boolean))
+  assert.equal((await deleting).count, 0)
+  assert.equal((await disabling).enabled, false)
+  assert.equal(await store.append(old, event), false)
+  assert.deepEqual(data().entries, [])
+})
+
+test('recording admission does not delay the protection operation or report an unwritten record', async () => {
+  const { promise: admitted, resolve } = Promise.withResolvers()
+  const { promise: persisted, resolve: finish } = Promise.withResolvers()
+  let started = false
+  const notices = []
+  const record = createActivityRecorder({ begin: () => admitted, append: () => persisted })
+  const reading = record(async observe => {
+    started = true
+    observe(['domainOn'], 'success')
+    return 'unchanged result'
+  }, 'domainOn', status => notices.push(status))
+  assert.equal(started, true)
+  resolve('ticket')
+  await Promise.resolve()
+  assert.deepEqual(notices, [])
+  finish(true)
+  assert.equal(await reading, 'unchanged result')
+  assert.deepEqual(notices, ['saved'])
+})
+
+test('activity classification exceptions cannot change a successful protection response', async () => {
+  const notices = []
+  const record = createActivityRecorder({ begin: async () => 'ticket', append: async () => assert.fail() })
+  const result = await record(observe => {
+    observe(['domainOn'], () => { throw Error('synthetic-secret') })
+    return { state: 'active' }
+  }, 'domainOn', status => notices.push(status))
+  assert.deepEqual(result, { state: 'active' })
+  assert.deepEqual(notices, ['failed'])
 })
 
 test('worker logs confirmed changes only, separates DNR failure, and keeps URL scans off the activity store', async t => {

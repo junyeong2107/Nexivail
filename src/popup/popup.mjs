@@ -380,6 +380,8 @@ const activityStatus = document.querySelector('#activity-status')
 const activityRefresh = document.querySelector('#activity-refresh')
 const activityClear = document.querySelector('#activity-clear')
 const activityConfirm = document.querySelector('#activity-confirm')
+const activityDelete = document.querySelector('#activity-delete')
+const activityCancel = document.querySelector('#activity-cancel')
 let activityDate
 let activitySnapshot
 let activityBusy = false
@@ -394,7 +396,7 @@ async function refreshActivity(type = 'getActivity', payload) {
     return
   }
   activityBusy = true
-  activitySwitch.disabled = activityRefresh.disabled = activityClear.disabled = true
+  activitySwitch.disabled = activityRefresh.disabled = activityClear.disabled = activityDelete.disabled = activityCancel.disabled = true
   try {
     activitySnapshot = await request(type, payload)
     const { enabled, damaged, count, entries } = activitySnapshot
@@ -411,13 +413,19 @@ async function refreshActivity(type = 'getActivity', payload) {
     }
     activityList.hidden = entries.length === 0
     activitySwitch.checked = enabled
+    activitySwitch.indeterminate = false
+    return true
   } catch {
+    activitySnapshot = undefined
     activityStatus.textContent = message('activityOperationFailed')
+    activityList.replaceChildren()
     activityList.hidden = true
-    activitySwitch.checked = activitySnapshot?.enabled ?? false
+    activitySwitch.indeterminate = true
+    return false
   } finally {
     activityBusy = false
-    activityRefresh.disabled = activitySwitch.disabled = false
+    activityRefresh.disabled = activityDelete.disabled = activityCancel.disabled = false
+    activitySwitch.disabled = !activitySnapshot
     activityClear.disabled = !activitySnapshot?.count && !activitySnapshot?.damaged
     if (activityRefreshPending && activityPanel.open) {
       activityRefreshPending = false
@@ -434,8 +442,9 @@ activityPanel.addEventListener('toggle', () => {
 activitySwitch.addEventListener('change', () => refreshActivity('setActivityEnabled', { value: activitySwitch.checked }))
 activityRefresh.addEventListener('click', () => refreshActivity())
 activityClear.addEventListener('click', () => { activityConfirm.hidden = false })
-document.querySelector('#activity-cancel').addEventListener('click', () => { activityConfirm.hidden = true })
-document.querySelector('#activity-delete').addEventListener('click', () => {
-  activityConfirm.hidden = true
-  void refreshActivity('clearActivity')
+activityCancel.addEventListener('click', () => { activityConfirm.hidden = true })
+activityDelete.addEventListener('click', async () => {
+  if (activityBusy) return
+  // 조회 중에는 확인을 유지하고, 실제 삭제 응답을 받은 뒤에만 닫는다.
+  if (await refreshActivity('clearActivity')) activityConfirm.hidden = true
 })

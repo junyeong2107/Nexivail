@@ -3,6 +3,7 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { analyzePrivacy } from '../src/core/privacy-analyzer.mjs'
 import { createPrivacyInspection } from '../src/background/privacy-inspection.mjs'
+import { createActivityRecorder, privacyOutcome } from '../src/background/activity-manager.mjs'
 import { collectPrivacy } from '../src/content/privacy-inspector.mjs'
 
 const page = { scheme: 'https', hostname: 'shop.example.com' }
@@ -192,6 +193,41 @@ test('inspection bounds concurrent requests and removes temporary tab listeners 
     assert.equal((await inFlight).status, 'changed')
     for (const event of [tabs.onActivated, tabs.onUpdated, tabs.onRemoved]) assert.equal(event.listeners.size, 0)
   }
+})
+
+test('privacy starts on the original tab and discards results if the tab changes while recording is delayed', async () => {
+  let tabId = 8
+  let onActivated
+  const targets = []
+  const tabs = {
+    query: async () => [{ id: tabId, windowId: 1, url: 'https://shop.example.com/' }],
+    onActivated: { addListener: fn => { onActivated = fn }, removeListener: () => { onActivated = undefined } }
+  }
+  const inspect = createPrivacyInspection(tabs, { async executeScript(options) {
+    targets.push(options.target.tabId)
+    return [{ frameId: 0, documentId: 'initial', result: targets.length === 1 ? metadata : true }]
+  } })
+  const { promise: admitted, resolve: accept } = Promise.withResolvers()
+  const { promise: awaitingDelivery, resolve: delayed } = Promise.withResolvers()
+  let saved
+  const record = createActivityRecorder({
+    begin: () => admitted,
+    async append(_, rows) { saved = rows; return true }
+  })
+  const operation = record((observe, finish) => inspect({
+    beforeDelivery: latest => {
+      delayed()
+      return finish(() => observe(['privacy'], privacyOutcome(latest())))
+    }
+  }), 'privacy', () => {})
+  await awaitingDelivery
+  tabId = 9
+  onActivated({ tabId, windowId: 1 })
+  accept('activity-generation')
+  assert.deepEqual(await operation, { status: 'changed' })
+  assert.deepEqual(saved, [{ type: 'privacy', outcome: 'unverified' }])
+  assert.deepEqual(targets, [8, 8])
+  assert.equal(onActivated, undefined)
 })
 
 test('every privacy result has Korean and English text, with no persistent content script or host permission', () => {

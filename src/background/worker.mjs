@@ -13,7 +13,8 @@ const inspectPrivacy = createPrivacyInspection(chrome.tabs, chrome.scripting)
 const activity = createActivityStore(chrome.storage.local)
 const record = createActivityRecorder(activity)
 const recorded = (failureType, operation) => (message, notify) =>
-  record(observe => operation(message, observe), typeof failureType === 'function' ? failureType(message) : failureType, notify)
+  record((observe, finish) => operation(message, observe, finish),
+    typeof failureType === 'function' ? failureType(message) : failureType, notify)
 const domainKind = value => value === true ? 'domainOn' : 'domainOff'
 function activityMessage(message, withValue = false) {
   if (Object.keys(message).length !== (withValue ? 2 : 1) ||
@@ -34,14 +35,16 @@ const handlers = {
         }
       : undefined
   }),
-  inspectPrivacy: recorded('privacy', async (_, observe) => {
-    const result = await inspectPrivacy()
+  inspectPrivacy: recorded('privacy', async (_, observe, finish) => {
+    const result = await inspectPrivacy({
+      beforeDelivery: latest => finish(() => observe(['privacy'], privacyOutcome(latest())))
+    })
     observe?.(['privacy'], privacyOutcome(result))
     return result
   }),
   setHostSignals: message => settings.setHostSignals(message.value),
   setDomainLists: recorded('domainListsSave', (message, observe) => protection.setDomainLists(message.value,
-    observe ? (before, after, status) => observe(before ? domainListChanges(before, after) : ['domainListsSave'],
+    observe ? (before, after, status) => observe(() => before ? domainListChanges(before, after) : ['domainListsSave'],
       before ? protectionOutcome(status, true) : 'unverified') : undefined)),
   setProtectionEnabled: recorded(message => typeof message.value === 'boolean' ? domainKind(message.value) : null,
     (message, observe) => protection.setEnabled(message.value, observe ? (before, after, status) => {
@@ -55,7 +58,7 @@ const handlers = {
   }),
   getFilteringStatus: message => filtering.readStatus(message.includeExceptions === true),
   setFilteringSettings: recorded('filteringSave', (message, observe) => filtering.save(message.value,
-    observe ? (before, after, status) => observe(before?.valid ? filteringChanges(before, after) : ['filteringSave'],
+    observe ? (before, after, status) => observe(() => before?.valid ? filteringChanges(before, after) : ['filteringSave'],
       before?.valid ? type => filteringOutcome(status, type) : 'unverified') : undefined)),
   refreshFiltering: recorded('filteringRefresh', async (message, observe) => {
     await filtering.refresh()
