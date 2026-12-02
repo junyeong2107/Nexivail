@@ -89,6 +89,14 @@ function isLocalIpv4(address) {
     (first === 192 && second === 168)
 }
 
+export function isLoopbackIp(hostname) {
+  // URL에서 정규화한 IPv4와 IPv4 매핑 IPv6만 127/8로 판정한다.
+  if (hostname.startsWith('127.') && IP_V4.test(hostname)) {
+    return hostname.split('.').every(octet => Number(octet) <= 255 && String(Number(octet)) === octet)
+  }
+  return hostname === '[::1]' || /^\[::ffff:7f[\da-f]{2}:[\da-f]{1,4}\]$/.test(hostname)
+}
+
 export function isLocalIp(hostname) {
   if (IP_V4.test(hostname)) return isLocalIpv4(hostname)
   // URL 파서는 IPv4 매핑 IPv6 주소를 16진수 두 그룹으로 정규화한다.

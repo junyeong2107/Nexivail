@@ -38,6 +38,21 @@ test('analyzer handles PRIVATE suffixes, unknown boundaries, ordinary search and
   assert.equal(analyzePrivacy(page, { ...metadata, routes: [], token: 'synthetic-secret' }).status, 'failed')
 })
 
+test('HTTP local input signals require a loopback IP or localhost name', () => {
+  const cases = {
+    '127.0.0.1': 'localHttpInput', '127.255.1.2': 'localHttpInput',
+    '127.example.com': 'httpInput', '127.example.test': 'httpInput',
+    '128.0.0.1': 'httpInput', '192.168.1.10': 'httpInput', '10.1.2.3': 'httpInput',
+    localhost: 'localHttpInput', 'app.localhost': 'localHttpInput',
+    '[::1]': 'localHttpInput', '[::ffff:7f00:1]': 'localHttpInput', '[::ffff:a00:1]': 'httpInput'
+  }
+  for (const [hostname, expected] of Object.entries(cases)) {
+    assert.deepEqual(analyzePrivacy({ scheme: 'http', hostname }, {
+      ...metadata, routes: [{ ...route, scheme: 'http', hostname }]
+    }).signals, [expected], hostname)
+  }
+})
+
 test('worker selects the active tab itself and drops results after document change, tab change or permission failure', async () => {
   let active = { id: 9, windowId: 1, url: 'https://shop.example.com/?synthetic-secret' }
   const tabs = { query: async () => active ? [active] : [] }
@@ -95,7 +110,7 @@ function withDocument(t, elements, baseURI = 'https://form.example.org/path/?syn
 test('collector handles base, default action and associated controls without reading synthetic secrets', t => {
   const form = node('form', { action: 'submit', method: 'post' })
   const self = node('form', { action: '' })
-  withDocument(t, [form, self, node('input', {}, { form, type: 'password' }),
+  withDocument(t, [form, self, node('input', { name: 'password' }, { form, type: 'password' }),
     node('button', { formaction: 'http://sink.example.net/?synthetic-secret', formmethod: 'get' }, { form, type: 'submit' }),
     node('iframe')])
   const result = collectPrivacy()
@@ -110,7 +125,7 @@ test('collector handles base, default action and associated controls without rea
 test('unsupported schemes, dialog, malformed actions and unvisited elements remain partial', t => {
   const form = node('form', { action: 'https://demo:synthetic-secret@예시.kr:8443/collect', method: 'invalid' })
   const span = node('span')
-  withDocument(t, [form, node('input', { autocomplete: 'billing cc-number' }, { form, type: 'text' }),
+  withDocument(t, [form, node('input', { name: 'card', autocomplete: 'billing cc-number' }, { form, type: 'text' }),
     node('form', { action: 'mailto:fixture@example.test' }), node('form', { action: 'javascript:void(0)' }),
     node('form', { action: 'data:text/plain,example' }), node('form', { method: 'dialog' }),
     node('form', { action: 'https://[not-an-address]/' }), node('form', { action: 'a'.repeat(4097) }),
@@ -128,12 +143,30 @@ test('unsupported schemes, dialog, malformed actions and unvisited elements rema
 test('controls disabled by a fieldset do not add sensitive GET or submit override signals', t => {
   const form = node('form', { action: '', method: 'get' })
   withDocument(t, [form, node('input', {}, { form, type: 'search' }),
-    node('input', {}, { form, type: 'password', disabledByFieldset: true }),
+    node('input', { name: 'disabledPassword' }, { form, type: 'password', disabledByFieldset: true }),
     node('button', { formaction: 'http://outside.example.net/' }, { form, type: 'submit', disabledByFieldset: true })])
   const result = collectPrivacy()
   assert.equal(result.sensitive, false)
   assert.equal(result.routes.length, 1)
   assert.deepEqual(analyzePrivacy(page, result).signals, [])
+})
+
+test('unnamed active sensitive fields affect HTTP input but are omitted from native GET data', t => {
+  const form = node('form', { action: '', method: 'get' })
+  const named = node('form', { action: '', method: 'post' })
+  withDocument(t, [form, named,
+    node('input', {}, { form, type: 'password' }),
+    node('input', { name: '' }, { form, type: 'email' }),
+    node('input', { name: 'password' }, { form: named, type: 'password' }),
+    node('button', { formmethod: 'get' }, { form: named, type: 'submit' })])
+  globalThis.location = new URL('http://shop.example.com/')
+  const result = collectPrivacy()
+  assert.equal(result.sensitive, true)
+  assert.ok(result.routes.some(item => item.method === 'get' && !item.sensitive))
+  assert.ok(result.routes.some(item => item.method === 'get' && item.sensitive))
+  assert.deepEqual(analyzePrivacy({ ...page, scheme: 'http' }, {
+    ...result, routes: result.routes.filter(item => !item.sensitive)
+  }).signals, ['httpInput'])
 })
 
 test('inspection bounds concurrent requests and removes temporary tab listeners on change or close', async () => {

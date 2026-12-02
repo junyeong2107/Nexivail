@@ -30,6 +30,11 @@ bin/
 ### VS Code ###
 .vscode/
 
+### Local Claude configuration ###
+[Cc][Ll][Aa][Uu][Dd][Ee].md
+[Cc][Ll][Aa][Uu][Dd][Ee].local.md
+.claude/
+
 ### Mac OS ###
 .DS_Store
 

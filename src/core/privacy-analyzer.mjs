@@ -1,5 +1,5 @@
 import { getDomainBoundary } from './domain-boundary.mjs'
-import { normalizeWebUrl } from './domain-validator.mjs'
+import { isLoopbackIp, normalizeWebUrl } from './domain-validator.mjs'
 
 const limits = new Set(['domLimit', 'formLimit', 'controlLimit', 'submitLimit', 'attributeLimit',
   'routeLimit', 'invalidTarget', 'unsupportedTarget', 'dialog'])
@@ -34,7 +34,7 @@ export function analyzePrivacy(page, result) {
   const missing = new Set(result.limits)
   const pageDomain = getDomainBoundary(page.hostname)?.registrableDomain
   if (page.scheme === 'http' && result.sensitive) {
-    const loopback = /^(?:127\.|\[::1\]$|\[::ffff:7f[\da-f]{2}:[\da-f]+\]$)/.test(page.hostname) ||
+    const loopback = isLoopbackIp(page.hostname) ||
       page.hostname === 'localhost' || page.hostname.endsWith('.localhost')
     findings.add(loopback ? 'localHttpInput' : 'httpInput')
   }

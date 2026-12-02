@@ -58,10 +58,11 @@ export function collectPrivacy() {
     const protectedField = password || type === 'email' || type === 'tel' ||
       (autocomplete.length <= 256 && autocomplete.toLowerCase().split(/\s+/).some(token => fields.test(token)))
     sensitive ||= protectedField
-    if (form) {
+    // 이름이 없어도 HTTP 입력 위험은 남지만 기본 양식의 전송 항목에는 포함되지 않는다.
+    if (form && protectedField && attr(element, 'name')) {
       form.password ||= password
       form.sensitive ||= protectedField
-    } else if (protectedField) areas.add('unassociated')
+    } else if (!form && protectedField) areas.add('unassociated')
   }
 
   const routes = new Map()
