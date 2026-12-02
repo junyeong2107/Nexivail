@@ -1,4 +1,6 @@
 {
+  "settingsEditConflict": { "message": "These settings changed after you opened them. Your edits were not saved. Load the saved settings before editing again." },
+  "settingsReloadSaved": { "message": "Discard edits and load saved settings" },
   "activityTitle": {
     "message": "Protection activity"
   },

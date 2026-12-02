@@ -256,3 +256,62 @@ test('filtering settings reuse only the canonical value found in the current Sto
     adBlockingEnabled: false, trackerBlockingEnabled: false, exceptions: [], valid: true
   })
 })
+
+test('overlapping filtering reads validate their own value even when the old read finishes last', async () => {
+  const old = { adBlockingEnabled: true, trackerBlockingEnabled: false, exceptions: ['old.example.test'] }
+  let current = { ...old, exceptions: ['a.example.test', 'b.example.test'] }
+  const { promise, resolve } = Promise.withResolvers()
+  let pending = true
+  const store = createSettingsStore({
+    async get() {
+      if (pending) {
+        pending = false
+        return promise
+      }
+      return { filteringSettings: structuredClone(current) }
+    }
+  })
+  const delayed = store.getFilteringSettings()
+  assert.deepEqual((await store.getFilteringSettings()).exceptions, current.exceptions)
+  resolve({ filteringSettings: old })
+  assert.deepEqual((await delayed).exceptions, old.exceptions)
+  const fresh = await store.getFilteringSettings()
+  assert.deepEqual(fresh.exceptions, current.exceptions)
+  assert.strictEqual(await store.getFilteringSettings(), fresh)
+  assert(Object.isFrozen(fresh.exceptions))
+
+  current = { ...current, exceptions: [...current.exceptions].reverse() }
+  const normalized = await store.getFilteringSettings()
+  assert.notStrictEqual(normalized, fresh)
+  assert.deepEqual(normalized.exceptions, fresh.exceptions)
+})
+
+test('editing baselines guard both writes against newer values even without Storage events', async () => {
+  const stored = {
+    filteringSettings: { adBlockingEnabled: true, trackerBlockingEnabled: false, exceptions: ['first.example.test'] },
+    domainLists: { blockedDomains: ['first.example.test'], exceptionDomains: [] }
+  }
+  let writes = 0
+  const store = createSettingsStore({
+    async get() { return structuredClone(stored) },
+    async set(values) { writes++; Object.assign(stored, structuredClone(values)) }
+  })
+  const firstFilter = await store.getFilteringSettings()
+  const firstDomain = await store.getDomainLists()
+  const filterDraft = { adBlockingEnabled: false, trackerBlockingEnabled: true, exceptions: 'draft.example.test' }
+  const domainDraft = { blockedDomains: 'draft.example.test', exceptionDomains: '' }
+  stored.filteringSettings.exceptions.push('bad/path')
+  delete stored.domainLists.exceptionDomains
+  assert.equal(await store.setFilteringSettings(filterDraft, firstFilter), null)
+  assert.equal(await store.setDomainLists(domainDraft, firstDomain), null)
+  stored.filteringSettings.exceptions = ['external.example.test']
+  stored.domainLists.exceptionDomains = ['external.example.test']
+  assert.equal(await store.setFilteringSettings(filterDraft, firstFilter), null)
+  assert.equal(await store.setDomainLists(domainDraft, firstDomain), null)
+  assert.equal(writes, 0)
+  assert.deepEqual(stored.filteringSettings.exceptions, ['external.example.test'])
+  assert.deepEqual(stored.domainLists.exceptionDomains, ['external.example.test'])
+  assert.deepEqual((await store.setFilteringSettings(filterDraft, await store.getFilteringSettings())).exceptions, ['draft.example.test'])
+  assert.deepEqual((await store.setDomainLists(domainDraft, await store.getDomainLists())).blockedDomains, ['draft.example.test'])
+  assert.equal(writes, 2)
+})

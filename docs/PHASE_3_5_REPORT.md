@@ -136,3 +136,89 @@ Chrome 158 브라우저 자체의 CDP 프로세스 정보와 Windows 프로세�
 | 07:42–07:52 | Chrome 123·158 배포·루프백 검증, CDP 반복·힙 시험, 독립 프로필 비교, Node 24·26 재시험 및 ZIP 확인 |
 
 Phase 3.5의 코드 및 단기 검증 범위를 기록했다. 스토어 배포 판단 전에 실제 툴바 권한, 공개 사이트 호환성 및 장시간 시험을 마쳐야 한다.
+
+## Phase 3.5 최종 안정화
+
+### 재현과 수정
+
+기준은 0.3.5 커밋 `020ca89`다. 팝업 두 개를 다른 창에서 연 뒤 한 창에서 사이트 예외와 도메인 목록을 바꿨다. 기준 커밋에서는 다른 창에서 **다시 검사**해도 광고·추적 스위치와 두 종류의 목록이 초기 값에 머물렀다. Worker의 보호 상태는 새로 읽은 값을 사용해 입력과 적용 상태가 서로 다른 설정을 나타낼 수 있었다.
+
+- 편집 전 값을 기준으로 입력 변경 여부를 판단한다. 초기 표시와 명시적 재조회에는 현재 사이트 예외 및 도메인 목록을 돌려주며, 작성 중인 입력은 보존한다. 다른 일반 메시지에서는 전체 목록을 보내지 않는 경량 조회를 유지했다.
+- 사용자가 저장하면 Worker의 기존 직렬 처리 경로에서 방금 읽은 Storage 값과 편집 시작값을 비교한 뒤 쓰기를 수행한다. 충돌 시 기존 Storage와 DNR 설정을 그대로 두고, 두 언어로 원인을 표시한다. 초안을 버리고 저장된 설정을 다시 불러올 수 있으며, 한 양식에서 이 작업을 수행해도 다른 양식의 초안은 유지된다.
+- 비교값은 정규화한 목록, 필터링 스위치와 유효성, 도메인 목록 손상 상태다. 필터링 예외는 정렬한 뒤 비교하고 도메인 보호 목록은 표시 순서를 유지해 비교한다. Chrome Storage에는 읽기와 쓰기를 묶는 원자적 비교 후 쓰기가 없다. 서로 다른 실행 경로에서 검사 직후 쓰기가 끼어드는 짧은 구간은 남는다.
+- 설정 스냅샷은 최대 한 개다. 매번 실제 읽은 결과와 비교한다. 늦게 끝난 읽기에는 해당 읽기의 저장값을 반환하고, 이후 조회는 다시 최신 실값을 확인한다. 순서가 다른 원본 목록은 검증을 거쳐 정규화하며 기존 동결 배열을 변경하지 않는다. 동적 DNR 조건에는 배열 복사본을 넘긴다. 활동 보존 개수·32KiB 상한·삭제 세대 및 CSP와 권한을 유지했다.
+
+Chrome 123.0.6312.122와 158.0.8127.89에서 초기 표시, 외부 저장, 다른 창의 신규 편집, 재조회 중 초안 유지, 두 양식의 저장 충돌, 개별 초안 폐기, Storage 쓰기 실패와 Worker 재시작 후 저장을 확인했다. 기준 커밋은 두 양식의 초기 재조회에서 실패했다. Node 테스트는 이벤트가 아직 오지 않은 외부 변경, 동시 읽기, 늦게 완료된 읽기와 동결 참조를 별도로 확인한다.
+
+### 경과 시간과 CPU 해석
+
+Chrome 158.0.8127.89에서 `454cb3c` → `020ca89` 순서로 세 쌍을 실행했다. 여섯 실행에서 각각 새 프로필, 동일 루프백 양식과 탭 구성, 정규화된 사이트 예외 50개, 활동 기록 꺼짐, URL 200회·개인정보 100회 예열을 적용했다. 비교 실행 중 다른 시험을 실행하지 않았다. 각 실행은 URL 10,000회와 개인정보 1,000회를 순차 요청했다. 시간은 평균 / 중앙값 / p95, 단위는 ms다.
+
+| 차수 | URL 기준 | URL 020ca89 | 개인정보 기준 | 개인정보 020ca89 |
+| --- | --- | --- | --- | --- |
+| 1 | 1.866 / 1.5 / 3.4 | 1.412 / 1.2 / 2.5 | 3.861 / 3.6 / 6.2 | 3.583 / 3.3 / 5.5 |
+| 2 | 1.680 / 1.4 / 3.0 | 1.403 / 1.2 / 2.5 | 3.974 / 3.7 / 6.6 | 3.793 / 3.5 / 5.7 |
+| 3 | 1.676 / 1.4 / 2.9 | 1.511 / 1.2 / 2.8 | 3.513 / 3.2 / 5.7 | 4.138 / 3.7 / 7.0 |
+
+세 실행의 가운데 p95는 URL 3.0 → 2.5ms, 개인정보 6.2 → 5.7ms였다. 개인정보 3차 p95는 5.7 → 7.0ms로 높았다. 이전에 보고된 7.6ms 및 22.9ms 수준의 지연은 이번 순차 실행에서 재현되지 않았다. 측정은 두 기준 커밋의 메시지 왕복을 비교한 것이며, 이번 편집 동기화 변경의 전체 UI 렌더링 시간을 포함하지 않는다.
+
+별도 계측 표본마다 URL 200회와 개인정보 100회에서 Storage 읽기 300회, 탭 조회 500회, 스크립트 실행 200회를 기록했다. 누적 대기시간 범위는 기준에서 각각 138.4–160.3, 153.8–173.5, 159.7–162.4ms였고 020ca89에서 123.1–192.2, 138.3–215.7, 136.6–152.7ms였다. Worker 단독 초기화를 분리하지 못했다. 브라우저 시작부터 팝업 준비는 기준 1,060–1,162ms, 020ca89 1,140–1,429ms였다. IPC·스케줄링·개별 GC 정지시간과 스냅샷 비교 자체는 이 브라우저 시험에서 분리하지 못했다. 호출 수가 같았고 기존 지연이 반복되지 않아 캐시 구조를 유지했다.
+
+Worker GC 전 힙은 기준 2,383,788–3,240,404B, 020ca89 4,664,016–6,662,452B였다. 강제 GC 후 각각 1,441,588–1,441,600B와 1,436,560–1,436,572B였다. 팝업 GC 후 힙은 각각 594,484–595,096B와 594,456–594,484B였으며 루프백 페이지 GC 후 힙은 모두 730,740B였다. 수치는 CDP에 붙어 계측한 시점의 값이다. GC 전 차이의 지속성과 브라우저 네이티브 메모리는 이 계측에서 분리할 수 없다.
+
+공개 사이트와 장시간 네이티브 메모리, 실제 툴바의 `activeTab`은 개별 검증 항목이다. 개인정보 성능 비교에서는 임시 배포 사본에 `http://localhost/*`만 허용했다. 제품의 Manifest는 이전 0.3.5와 동일하다. 설치된 Chrome에서 일반 툴바를 실제 조작할 수 있는 환경이 구성되면 이 보고서의 수동 권한 시험을 따른다.
+
+### 추가 브라우저 시험과 남은 범위
+
+- Chrome 123·158에서 두 창의 설정 편집과 실제 루프백 차단, Worker 자연 종료 및 브라우저 재시작 뒤 차단 유지를 확인했다. Node 24.23.0과 26.14.0에서 각각 108개 테스트가 통과했다. 기존 106개와 신규 2개를 실행했다.
+- Chrome 158에서 보호를 켜고 목록을 1,000회 바꾸는 데 23.6초가 걸렸다. 최종 DNR 규칙은 마지막 호스트에 대응하는 한 개였다. Worker GC 전·후 힙은 시작 858,016 / 693,932B, 종료 4,690,552 / 892,192B였다. 종료 시점의 팝업 힙은 1,806,388 / 596,924B였다. 이 결과는 단회 최대 부하 표본이며 객체별 장기 보유 경로를 판정하지 않는다.
+- 별도 Chrome 158 프로필에서 팝업 문서를 닫고 37.9초 유휴를 관찰했다. 32.8초와 37.9초 표본 모두 Worker 대상이 사라져 있었다. 마지막 표본의 Chrome 전체 전용 메모리는 153,165,824B, 렌더러 작업 집합 합은 142,839,808B였다. 확장과 DNR에 귀속되는 개별 네이티브 메모리는 미측정이다.
+- 공개 로그인·결제 문서·미디어·API 표본은 보호 켜짐과 꺼짐에서 `ERR_NETWORK_ACCESS_DENIED`로 종료됐다. 실제 툴바 접근은 데스크톱 연결 오류로 확인할 수 없었다. 1·4·8시간 장기 시험, 보유 경로 추적과 두 권한 상태의 비교는 미검증이다.
+- 배포 ZIP은 0.3.5 실행 리소스 32개, 105,409B다. 로컬 전용 문서와 시험 스크립트, 시험 호스트 권한은 제외했다.
+
+2026-12-03 KST 타임라인은 08:20–08:25 변경 전 상태 확인, 첫 순차 재현 및 수정, 08:26–08:29 양식 충돌과 두 Chrome 검증, 08:29–08:34 독립 프로필 성능 재검증과 최종 패키지 확인이다.
+
+### 재현 스크립트
+
+`scripts/profile-phase35.cjs`는 Windows에서 Node 24·26과 로컬 Chrome을 사용한다. 각 실행이 자체 프로필을 만들며 CDP는 로컬 Chrome의 임시 포트를 사용한다. 패키지에는 포함하지 않는다.
+
+```powershell
+# 기준·수정 커밋을 각각 임시 위치에 추출한다.
+$benchRoot = Join-Path ([IO.Path]::GetTempPath()) ('nexivail-compare-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $benchRoot | Out-Null
+$versions = @('454cb3c9caf9985a9ea1ca8b15d2ee922a7580b4','020ca89291c4a727d716bd5c3a62760dfbccbc86')
+foreach ($revision in $versions) {
+    $folder = Join-Path $benchRoot $revision
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    $archive = Join-Path $folder 'source.tar'
+    git archive -o $archive $revision src
+    if ($LASTEXITCODE) { throw "git archive failed" }
+    tar.exe -xf $archive -C $folder
+    if ($LASTEXITCODE) { throw "extract failed" }
+    $manifestFile = Join-Path $folder 'src/manifest.json'
+    $manifest = Get-Content $manifestFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $manifest | Add-Member -NotePropertyName host_permissions -NotePropertyValue @('http://localhost/*')
+    [IO.File]::WriteAllText($manifestFile, ($manifest | ConvertTo-Json -Depth 20))
+}
+foreach ($round in 1..3) {
+    foreach ($revision in $versions) {
+        $env:NEX_PHASE31_SRC = Join-Path $benchRoot "$revision/src"
+        node scripts/profile-phase35.cjs compare | Tee-Object (Join-Path $benchRoot "$revision-$round.json")
+        if ($LASTEXITCODE) { throw "benchmark failed" }
+    }
+}
+```
+
+`compare`는 메시지 예열 후 URL 10,000회, 개인정보 1,000회에 대해 평균·중앙값·p95를 기록한다. 대량 측정 후 별도 표본에서 Storage 조회, 탭 조회, 스크립트 실행의 호출 수와 누적 대기시간을 수집한다. 이 API들의 대기시간이 겹칠 수 있으므로 합으로 메시지 처리시간을 역산하지 않는다. `ready`에는 브라우저 시작, 확장 등록 및 최초 팝업 표시가 포함된다.
+
+유휴 장시간 시험은 **시험 권한이 없는** 동일 패키지를 사용한다. 아래 명령은 한 번에 하나씩 수행한다. 실제 설치 Chrome 대신 Chrome 123으로 반복하려면 `NEX_PHASE31_OLD`에 해당 실행 파일의 절대 경로를 설정한다.
+
+```powershell
+$env:NEX_PHASE31_SRC = (Resolve-Path src).Path
+node scripts/profile-phase35.cjs idle 3600  > idle-1h.jsonl
+node scripts/profile-phase35.cjs idle 14400 > idle-4h.jsonl
+node scripts/profile-phase35.cjs idle 28800 > idle-8h.jsonl
+node scripts/profile-phase35.cjs repeat > domain-repeat.jsonl
+```
+
+`idle`은 팝업 문서를 닫고 약 30초 간격으로 Chrome 프로세스의 전용 메모리와 작업 집합, CPU 시간 및 Worker 유무를 기록한다. 이 수치는 전체 Chrome 프로세스 범위다. `repeat`는 격리 환경에서 합성 차단 목록을 1,000회 바꾸고 최종 DNR 규칙과 GC 전후 Worker·팝업 JS 힙을 기록한다. 장시간 보유 경로는 별도의 프로필에서 DevTools 힙 스냅샷을 시작·중간·종료에 비교한다. DevTools 또는 Worker 세션이 붙은 시험은 자연 종료 시험과 분리한다.

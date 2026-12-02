@@ -140,13 +140,19 @@ export function createSettingsStore(area) {
       const stored = await area.get(FILTERING_SETTINGS_KEY)
       return verifyFiltering(stored[FILTERING_SETTINGS_KEY])
     },
-    async setFilteringSettings(value) {
+    async setFilteringSettings(value, expected) {
       if (!filteringToggles(value)) throw new TypeError('Invalid filtering switches')
       const exceptions = normalizeDomainList(value.exceptions, FILTER_EXCEPTION_LIMIT).sort()
       if (exceptions.some(host => !supportedSite(host))) throw new TypeError('Invalid filter exception site')
       // 필터링 설정만 저장해 도메인 보호 목록과 복구 표시는 유지한다.
       const saved = {
         adBlockingEnabled: value.adBlockingEnabled, trackerBlockingEnabled: value.trackerBlockingEnabled, exceptions
+      }
+      if (expected !== undefined) {
+        // 직전 저장값을 확인한다. Storage의 읽기와 쓰기는 하나의 원자적 작업이 아니다.
+        const stored = await area.get(FILTERING_SETTINGS_KEY)
+        const current = verifyFiltering(stored[FILTERING_SETTINGS_KEY])
+        if (!matchesStoredFiltering(expected, current) || expected.valid !== current.valid) return null
       }
       await area.set({ [FILTERING_SETTINGS_KEY]: saved })
       return saved
@@ -195,10 +201,20 @@ export function createSettingsStore(area) {
       const result = await area.get(DOMAIN_LISTS_KEY)
       return verifyDomainLists(result[DOMAIN_LISTS_KEY], startedAt).domainLists
     },
-    async setDomainLists(values) {
+    async setDomainLists(values, expected) {
       const domainLists = {
         blockedDomains: normalizeDomainList(values?.blockedDomains),
         exceptionDomains: normalizeDomainList(values?.exceptionDomains)
+      }
+      if (expected !== undefined) {
+        const startedAt = generation
+        const stored = await area.get(DOMAIN_LISTS_KEY)
+        const { domainLists: current } = verifyDomainLists(stored[DOMAIN_LISTS_KEY], startedAt)
+        if (!matchesStoredLists(expected, current)) return null
+        const expectedIssues = expected.userListIssues ?? []
+        const currentIssues = current.userListIssues ?? []
+        if (expectedIssues.length !== currentIssues.length || currentIssues.some(({ list, status }, index) =>
+          expectedIssues[index]?.list !== list || expectedIssues[index]?.status !== status)) return null
       }
       // 두 목록을 모두 검증한 후 한 번에 저장한다.
       await area.set({ [DOMAIN_LISTS_KEY]: domainLists, [PROTECTION_AWAITING_LISTS_KEY]: false })

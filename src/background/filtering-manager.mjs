@@ -57,7 +57,7 @@ export function createFilteringManager(dnr, settings) {
       requested: desired && {
         adBlockingEnabled: desired.adBlockingEnabled,
         trackerBlockingEnabled: desired.trackerBlockingEnabled,
-        ...(includeExceptions ? { exceptions: desired.exceptions } : {})
+        ...(includeExceptions ? { exceptions: desired.exceptions, valid: desired.valid } : {})
       },
       dataVersion: FILTER_DATA_COMMIT.slice(0, 12)
     }
@@ -172,18 +172,19 @@ export function createFilteringManager(dnr, settings) {
       return schedule()
     },
     refresh: () => schedule(true),
-    save(value, observe) {
+    save(value, observe, expected) {
       if (writes >= 8) return Promise.reject(Error('Too many filtering writes'))
       writes++
       return serialize(async () => {
         const previous = observe ? await settings.getFilteringSettings().catch(() => null) : null
-        const saved = await settings.setFilteringSettings(value)
+        const saved = await settings.setFilteringSettings(value, expected)
+        if (saved === null) return { conflict: true }
         await reconcile()
         if (observe) {
           const matches = checkedRevision === revision && sameIntent({ ...saved, valid: true }, last.settings)
           observe(previous, saved, matches ? last : { state: 'unverified' })
         }
-      }).finally(() => { writes-- }).then(() => getStatus(true))
+      }).finally(() => { writes-- }).then(result => result ?? getStatus(true))
     }
   }
 }

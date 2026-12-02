@@ -218,10 +218,11 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   assert.deepEqual(refresh, { ok: true, data: { ...first.data, domainLists: {} } })
   const filtering = await inspect({ includeDomainLists: false, includeFiltering: true, includeExceptions: true })
   assert.deepEqual(filtering.data.filtering.requested, {
-    adBlockingEnabled: false, trackerBlockingEnabled: false, exceptions: []
+    adBlockingEnabled: false, trackerBlockingEnabled: false, exceptions: [], valid: true
   })
   const compact = await inspect({ includeDomainLists: false, includeFiltering: true })
   assert.equal(compact.data.filtering.requested.exceptions, undefined)
+  assert.equal(compact.data.filtering.requested.valid, undefined)
   assert.equal(compact.data.filtering.state, 'ready')
   assert.equal(ruleReads, 1)
   storageListener({ domainLists: {} }, 'sync')

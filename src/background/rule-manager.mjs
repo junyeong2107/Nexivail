@@ -60,7 +60,7 @@ export function createRuleManager(dnr, settings) {
     writing = true
     try {
       const saved = await write()
-      revision++
+      if (saved !== null) revision++
       return saved
     } catch (error) {
       // 쓰기가 실패해도 그 사이에 받은 외부 변경은 새로 확인한다.
@@ -259,10 +259,11 @@ export function createRuleManager(dnr, settings) {
         observe?.(saved, value, status.desiredEnabled === value ? status : { state: 'unverified' })
       }).then(getStatus)
     },
-    setDomainLists(value, observe) {
+    setDomainLists(value, observe, expected) {
       return serialize(async () => {
         const previous = observe ? await settings.getProtectionSettings().catch(() => null) : null
-        const saved = await writeIntent(() => settings.setDomainLists(value))
+        const saved = await writeIntent(() => settings.setDomainLists(value, expected))
+        if (saved === null) return { conflict: true }
         const status = await reconcile()
         if (observe) {
           const checked = last?.intent?.verifiedLists

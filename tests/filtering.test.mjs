@@ -79,7 +79,12 @@ test('filter sets default off, switch independently, and repair an update resett
   assert.deepEqual((await manager.save(change(false, true))).enabled, [trackers])
   assert.deepEqual((await manager.save(change(true, true, 'SITE.example.test.'))).enabled, [ads, trackers])
   assert.equal(rules.get(FILTER_EXCEPTION_ID).action.type, 'allow')
-  assert.deepEqual(rules.get(FILTER_EXCEPTION_ID).condition.initiatorDomains, ['site.example.test'])
+  const ruleDomains = rules.get(FILTER_EXCEPTION_ID).condition.initiatorDomains
+  const savedDomains = (await manager.readStatus(true)).requested.exceptions
+  assert.deepEqual(ruleDomains, ['site.example.test'])
+  assert.deepEqual(ruleDomains, savedDomains)
+  assert.notStrictEqual(ruleDomains, savedDomains)
+  assert(Object.isFrozen(savedDomains))
   assert.ok(rules.get(FILTER_EXCEPTION_ID).priority < security.priority)
   assert.ok(enabled.has('another-static-set'))
   const count = events.length

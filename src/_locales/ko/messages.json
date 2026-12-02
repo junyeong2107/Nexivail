@@ -1,4 +1,6 @@
 {
+  "settingsEditConflict": { "message": "편집을 시작한 뒤 저장된 설정이 바뀌었습니다. 입력은 저장되지 않았습니다. 저장된 설정을 불러온 뒤 다시 편집하세요." },
+  "settingsReloadSaved": { "message": "편집을 버리고 저장된 설정 불러오기" },
   "activityTitle": {
     "message": "보호 활동 기록"
   },

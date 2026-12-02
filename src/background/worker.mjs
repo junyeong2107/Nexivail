@@ -45,7 +45,7 @@ const handlers = {
   setHostSignals: message => settings.setHostSignals(message.value),
   setDomainLists: recorded('domainListsSave', (message, observe) => protection.setDomainLists(message.value,
     observe ? (before, after, status) => observe(() => before ? domainListChanges(before, after) : ['domainListsSave'],
-      before ? protectionOutcome(status, true) : 'unverified') : undefined)),
+      before ? protectionOutcome(status, true) : 'unverified') : undefined, message.expected)),
   setProtectionEnabled: recorded(message => typeof message.value === 'boolean' ? domainKind(message.value) : null,
     (message, observe) => protection.setEnabled(message.value, observe ? (before, after, status) => {
       if (before?.enabled === after || (before && before.enabled === undefined && !after)) return
@@ -59,7 +59,7 @@ const handlers = {
   getFilteringStatus: message => filtering.readStatus(message.includeExceptions === true),
   setFilteringSettings: recorded('filteringSave', (message, observe) => filtering.save(message.value,
     observe ? (before, after, status) => observe(() => before?.valid ? filteringChanges(before, after) : ['filteringSave'],
-      before?.valid ? type => filteringOutcome(status, type) : 'unverified') : undefined)),
+      before?.valid ? type => filteringOutcome(status, type) : 'unverified') : undefined, message.expected)),
   refreshFiltering: recorded('filteringRefresh', async (message, observe) => {
     await filtering.refresh()
     const status = await filtering.readStatus(message.includeExceptions === true)
