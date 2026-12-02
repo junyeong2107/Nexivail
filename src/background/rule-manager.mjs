@@ -245,22 +245,33 @@ export function createRuleManager(dnr, settings) {
       }
       return last?.status ?? status
     },
-    setEnabled(value) {
+    setEnabled(value, observe) {
       return serialize(async () => {
         if (typeof value !== 'boolean') throw new TypeError('protectionEnabled must be a boolean')
-        const saved = value ? await settings.getProtectionSettings() : null
+        const saved = value ? await settings.getProtectionSettings()
+          : observe ? await settings.getProtectionSettings().catch(() => null) : null
         const allowInitialEmpty = value && (saved.enabled === undefined || saved.enabled === false) &&
           !saved.listsPresent && saved.awaitingLists === undefined &&
           !(await dnr.getDynamicRules()).some(rule => isProtectionRuleId(rule.id))
         // 원하는 설정을 먼저 저장한다. 재실행에서도 저장값과 DNR을 다시 비교한다.
         await writeIntent(() => settings.setProtectionEnabled(value, allowInitialEmpty))
-        await reconcile()
+        const status = await reconcile()
+        observe?.(saved, value, status.desiredEnabled === value ? status : { state: 'unverified' })
       }).then(getStatus)
     },
-    setDomainLists(value) {
+    setDomainLists(value, observe) {
       return serialize(async () => {
+        const previous = observe ? await settings.getProtectionSettings().catch(() => null) : null
         const saved = await writeIntent(() => settings.setDomainLists(value))
-        await reconcile()
+        const status = await reconcile()
+        if (observe) {
+          const checked = last?.intent?.verifiedLists
+          const matches = checked && checked.blocked.domains.size === saved.blockedDomains.length &&
+            checked.exceptions.domains.size === saved.exceptionDomains.length &&
+            saved.blockedDomains.every(host => checked.blocked.domains.has(host)) &&
+            saved.exceptionDomains.every(host => checked.exceptions.domains.has(host))
+          observe(previous, saved, checked && !matches ? { state: 'unverified' } : status)
+        }
         return saved
       })
     }

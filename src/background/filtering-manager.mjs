@@ -172,12 +172,17 @@ export function createFilteringManager(dnr, settings) {
       return schedule()
     },
     refresh: () => schedule(true),
-    save(value) {
+    save(value, observe) {
       if (writes >= 8) return Promise.reject(Error('Too many filtering writes'))
       writes++
       return serialize(async () => {
-        await settings.setFilteringSettings(value)
+        const previous = observe ? await settings.getFilteringSettings().catch(() => null) : null
+        const saved = await settings.setFilteringSettings(value)
         await reconcile()
+        if (observe) {
+          const matches = checkedRevision === revision && sameIntent({ ...saved, valid: true }, last.settings)
+          observe(previous, saved, matches ? last : { state: 'unverified' })
+        }
       }).finally(() => { writes-- }).then(() => getStatus(true))
     }
   }

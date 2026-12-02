@@ -121,9 +121,11 @@ export function createSettingsStore(area) {
       const exceptions = normalizeDomainList(value.exceptions, FILTER_EXCEPTION_LIMIT).sort()
       if (exceptions.some(host => !supportedSite(host))) throw new TypeError('Invalid filter exception site')
       // 필터링 설정만 저장해 도메인 보호 목록과 복구 표시는 유지한다.
-      await area.set({ [FILTERING_SETTINGS_KEY]: {
+      const saved = {
         adBlockingEnabled: value.adBlockingEnabled, trackerBlockingEnabled: value.trackerBlockingEnabled, exceptions
-      } })
+      }
+      await area.set({ [FILTERING_SETTINGS_KEY]: saved })
+      return saved
     },
     async getProtectionSettings() {
       const startedAt = generation

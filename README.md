@@ -1,6 +1,6 @@
 # Nexivail
 
-Nexivail은 현재 탭 주소를 검사하고 사용자가 선택한 호스트의 HTTP·HTTPS 요청을 차단하는 Chrome Manifest V3 확장 프로그램이다. 선택 설정으로 일부 제3자 광고·추적기 요청도 차단한다. 버전 0.3.3에는 사용자가 요청할 때 양식의 선언된 전송 설정을 확인하는 **개인정보 위험 검사**가 포함된다. 실제 개인정보 전송 감시, 다운로드 검사와 보안 활동 기록은 후속 범위다. 검사 결과와 설정은 Chrome의 한국어 또는 영어 UI 언어에 맞춰 표시하며, 다른 언어에서는 영어가 기본이다.
+Nexivail은 현재 탭 주소를 검사하고 사용자가 선택한 호스트의 HTTP·HTTPS 요청을 차단하는 Chrome Manifest V3 확장 프로그램이다. 선택 설정으로 일부 제3자 광고·추적기 요청도 차단한다. 팝업에는 요청 기반 개인정보 위험 검사와 선택형 보호 활동 기록이 있다. 실제 개인정보 전송 감시와 다운로드 검사는 후속 범위다. 검사 결과와 설정은 Chrome의 한국어 또는 영어 UI 언어에 맞춰 표시한다.
 
 ## IntelliJ IDEA에서 열고 Chrome에 설치하기
 
@@ -68,6 +68,12 @@ HTTP와 HTTPS는 연결 방식으로 따로 표시한다. 인증 관련 단어, 
 
 현재 페이지에서 툴바의 Nexivail을 열고 **개인정보 위험 검사**를 누른다. 최상위 문서에 선언된 양식에서 HTTP 민감 입력·전송, GET의 주소 노출 가능성, 다른 출처나 등록 도메인으로의 제출을 확인한다. 일반 URL 검사와 별도이며 실제 제출을 감시하거나 차단하지 않는다. 검사 결과와 대상 호스트는 자동 저장되지 않는다. [검사 범위 및 검증](docs/PHASE_3_3_REPORT.md)
 
+## 보호 활동 기록
+
+팝업의 **보호 활동 기록**을 열고 직접 활성화하면 보호 설정 변경, 보호 재확인, 명시적 개인정보 위험 검사의 결과를 이 기기에 기록한다. 설치·업데이트 시 기본값은 꺼짐이다. 분 단위 시각, 작업 코드, 결과 코드만 최대 200개·32 KiB·7일간 보관한다. 팝업에는 최근 20개를 표시한다.
+
+전체 삭제는 확인 버튼을 누르면 적용된다. 기록을 끄면 기존 기록도 삭제되며 보호 기능은 계속 작동한다. 기록 또는 조회 시 만료 항목을 정리하므로 Worker가 유휴 상태일 때 물리적 삭제가 늦어질 수 있다. 기록은 사용자가 수행한 작업을 표시한다. 실제로 차단된 요청 수는 집계하지 않는다. [보존·복구 정책과 검증](docs/PHASE_3_4_REPORT.md)
+
 ## 권한 및 데이터 처리
 
 - `activeTab`은 사용자가 확장을 실행한 탭의 주소를 일시적으로 읽는 데 사용한다.
@@ -110,11 +116,12 @@ tar.exe -a -cf dist/Nexivail.zip -C src manifest.json `
   core/rule-compiler.mjs rules/protection-policy.mjs storage/settings.mjs popup/index.html popup/popup.css popup/popup.mjs `
   rules/filtering-policy.mjs rules/ads-rules.json rules/tracker-rules.json rules/filter-data-NOTICE.txt `
   background/privacy-inspection.mjs content/privacy-inspector.mjs core/privacy-analyzer.mjs `
+  background/activity-manager.mjs storage/activity-store.mjs `
   _locales/en/messages.json _locales/ko/messages.json
 tar.exe -tf dist/Nexivail.zip
 ```
 
-목록에 파일 30개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. PSL 모듈의 MPL 2.0 고지와 변환 필터 데이터의 CC BY-SA 3.0 고지를 포함한다. 두 데이터의 원본과 생성기는 저장소에서 확인할 수 있다. `.git/`, `.idea/`, 테스트, 프로젝트 문서, 원본 필터는 로컬 개발용이다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [필터 데이터 재현](docs/FILTER_DATA.md) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
+목록에 파일 32개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. PSL 모듈의 MPL 2.0 고지와 변환 필터 데이터의 CC BY-SA 3.0 고지를 포함한다. 두 데이터의 원본과 생성기는 저장소에서 확인할 수 있다. ZIP에는 실행 리소스와 라이선스 고지만 포함한다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [필터 데이터 재현](docs/FILTER_DATA.md) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
 
 로컬 개발과 현재 기능의 운영에 별도 비용이 없다. Chrome 웹 스토어에서 처음 발행할 개발자 계정에는 일회성 등록비가 있다. [개발자 등록 안내](https://developer.chrome.com/docs/webstore/register)
 

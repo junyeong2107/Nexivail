@@ -107,6 +107,25 @@
           <p id="domain-lists-status" role="status"></p>
         </details>
       </section>
+      <section aria-label="Activity">
+        <p id="activity-warning" role="alert" hidden></p>
+        <details id="activity-panel">
+          <summary data-i18n="activityTitle"></summary>
+          <p class="hint" data-i18n="activityPolicy" id="activity-policy"></p>
+          <label><input id="activity-enabled" type="checkbox" aria-describedby="activity-policy" disabled>
+            <span data-i18n="activityEnable"></span>
+          </label>
+          <p id="activity-status" role="status"></p>
+          <ul id="activity-list" hidden></ul>
+          <button id="activity-refresh" type="button" data-i18n="activityRefresh"></button>
+          <button id="activity-clear" type="button" data-i18n="activityClear" disabled></button>
+          <div id="activity-confirm" hidden>
+            <p data-i18n="activityConfirm"></p>
+            <button id="activity-delete" type="button" data-i18n="activityClear"></button>
+            <button id="activity-cancel" type="button" data-i18n="activityCancel"></button>
+          </div>
+        </details>
+      </section>
     </main>
   </body>
 </html>

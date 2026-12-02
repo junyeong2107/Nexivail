@@ -70,6 +70,8 @@ let filteringLoaded = false
 
 async function request(type, payload = {}) {
   const response = await chrome.runtime.sendMessage({ type, ...payload })
+  if (response?.activity === 'failed') activityWarning.hidden = false
+  if (response?.activity === 'saved' && activityPanel.open) void refreshActivity()
   if (!response?.ok) throw new Error('Nexivail request failed')
   return response.data
 }
@@ -368,4 +370,72 @@ privacyButton.addEventListener('click', async () => {
   } finally {
     privacyButton.disabled = false
   }
+})
+
+const activityPanel = document.querySelector('#activity-panel')
+const activityWarning = document.querySelector('#activity-warning')
+const activitySwitch = document.querySelector('#activity-enabled')
+const activityList = document.querySelector('#activity-list')
+const activityStatus = document.querySelector('#activity-status')
+const activityRefresh = document.querySelector('#activity-refresh')
+const activityClear = document.querySelector('#activity-clear')
+const activityConfirm = document.querySelector('#activity-confirm')
+let activityDate
+let activitySnapshot
+let activityBusy = false
+let activityRefreshPending = false
+
+activityPanel.closest('section').setAttribute('aria-label', message('activityTitle'))
+activityWarning.textContent = message('activityWriteFailed')
+
+async function refreshActivity(type = 'getActivity', payload) {
+  if (activityBusy) {
+    if (type === 'getActivity') activityRefreshPending = true
+    return
+  }
+  activityBusy = true
+  activitySwitch.disabled = activityRefresh.disabled = activityClear.disabled = true
+  try {
+    activitySnapshot = await request(type, payload)
+    const { enabled, damaged, count, entries } = activitySnapshot
+    activityStatus.textContent = [message('activityCount', String(count)), damaged ? message('activityDamaged') : '']
+      .filter(Boolean).join(' ')
+    activityList.replaceChildren()
+    // Worker가 검증한 최근 20개만 텍스트로 렌더링한다.
+    for (const { timestamp, type, outcome } of entries) {
+      activityDate ??= new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' })
+      const item = document.createElement('li')
+      item.textContent = [activityDate.format(timestamp), message(`activityType_${type}`),
+        message(`activityOutcome_${outcome}`)].join(' · ')
+      activityList.append(item)
+    }
+    activityList.hidden = entries.length === 0
+    activitySwitch.checked = enabled
+  } catch {
+    activityStatus.textContent = message('activityOperationFailed')
+    activityList.hidden = true
+    activitySwitch.checked = activitySnapshot?.enabled ?? false
+  } finally {
+    activityBusy = false
+    activityRefresh.disabled = activitySwitch.disabled = false
+    activityClear.disabled = !activitySnapshot?.count && !activitySnapshot?.damaged
+    if (activityRefreshPending && activityPanel.open) {
+      activityRefreshPending = false
+      void refreshActivity()
+    }
+  }
+}
+
+activityPanel.addEventListener('toggle', () => {
+  activityConfirm.hidden = true
+  if (activityPanel.open) void refreshActivity()
+  else activityRefreshPending = false
+})
+activitySwitch.addEventListener('change', () => refreshActivity('setActivityEnabled', { value: activitySwitch.checked }))
+activityRefresh.addEventListener('click', () => refreshActivity())
+activityClear.addEventListener('click', () => { activityConfirm.hidden = false })
+document.querySelector('#activity-cancel').addEventListener('click', () => { activityConfirm.hidden = true })
+document.querySelector('#activity-delete').addEventListener('click', () => {
+  activityConfirm.hidden = true
+  void refreshActivity('clearActivity')
 })

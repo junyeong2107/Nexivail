@@ -2,12 +2,26 @@ import { inspectActiveTab } from './inspection.mjs'
 import { createPrivacyInspection } from './privacy-inspection.mjs'
 import { createRuleManager } from './rule-manager.mjs'
 import { createFilteringManager } from './filtering-manager.mjs'
+import { createActivityRecorder, domainListChanges, filteringChanges, filteringOutcome, privacyOutcome, protectionOutcome } from './activity-manager.mjs'
+import { createActivityStore } from '../storage/activity-store.mjs'
 import { createSettingsStore, FILTERING_SETTINGS_KEY, PROTECTION_AWAITING_LISTS_KEY, PROTECTION_ENABLED_KEY } from '../storage/settings.mjs'
 
 const settings = createSettingsStore(chrome.storage.local)
 const protection = createRuleManager(chrome.declarativeNetRequest, settings)
 const filtering = createFilteringManager(chrome.declarativeNetRequest, settings)
 const inspectPrivacy = createPrivacyInspection(chrome.tabs, chrome.scripting)
+const activity = createActivityStore(chrome.storage.local)
+const record = createActivityRecorder(activity)
+const recorded = (failureType, operation) => (message, notify) =>
+  record(observe => operation(message, observe), typeof failureType === 'function' ? failureType(message) : failureType, notify)
+const domainKind = value => value === true ? 'domainOn' : 'domainOff'
+function activityMessage(message, withValue = false) {
+  if (Object.keys(message).length !== (withValue ? 2 : 1) ||
+      (withValue && (!Object.hasOwn(message, 'value') || typeof message.value !== 'boolean'))) {
+    throw TypeError('Invalid activity message')
+  }
+}
+
 const popupUrl = chrome.runtime.getURL('popup/index.html')
 const handlers = {
   inspect: message => inspectActiveTab(chrome.tabs, settings, {
@@ -20,16 +34,46 @@ const handlers = {
         }
       : undefined
   }),
-  inspectPrivacy,
+  inspectPrivacy: recorded('privacy', async (_, observe) => {
+    const result = await inspectPrivacy()
+    observe?.(['privacy'], privacyOutcome(result))
+    return result
+  }),
   setHostSignals: message => settings.setHostSignals(message.value),
-  setDomainLists: message => protection.setDomainLists(message.value),
-  setProtectionEnabled: message => protection.setEnabled(message.value),
-  refreshProtection: () => protection.refresh(),
+  setDomainLists: recorded('domainListsSave', (message, observe) => protection.setDomainLists(message.value,
+    observe ? (before, after, status) => observe(before ? domainListChanges(before, after) : ['domainListsSave'],
+      before ? protectionOutcome(status, true) : 'unverified') : undefined)),
+  setProtectionEnabled: recorded(message => typeof message.value === 'boolean' ? domainKind(message.value) : null,
+    (message, observe) => protection.setEnabled(message.value, observe ? (before, after, status) => {
+      if (before?.enabled === after || (before && before.enabled === undefined && !after)) return
+      observe([domainKind(after)], before ? protectionOutcome(status) : 'unverified')
+    } : undefined)),
+  refreshProtection: recorded('domainRefresh', async (_, observe) => {
+    const status = await protection.refresh()
+    observe?.(['domainRefresh'], protectionOutcome(status))
+    return status
+  }),
   getFilteringStatus: message => filtering.readStatus(message.includeExceptions === true),
-  setFilteringSettings: message => filtering.save(message.value),
-  refreshFiltering: async message => {
+  setFilteringSettings: recorded('filteringSave', (message, observe) => filtering.save(message.value,
+    observe ? (before, after, status) => observe(before?.valid ? filteringChanges(before, after) : ['filteringSave'],
+      before?.valid ? type => filteringOutcome(status, type) : 'unverified') : undefined)),
+  refreshFiltering: recorded('filteringRefresh', async (message, observe) => {
     await filtering.refresh()
-    return filtering.readStatus(message.includeExceptions === true)
+    const status = await filtering.readStatus(message.includeExceptions === true)
+    observe?.(['filteringRefresh'], filteringOutcome(status))
+    return status
+  }),
+  getActivity: message => {
+    activityMessage(message)
+    return activity.view()
+  },
+  setActivityEnabled: message => {
+    activityMessage(message, true)
+    return activity.setEnabled(message.value)
+  },
+  clearActivity: message => {
+    activityMessage(message)
+    return activity.clear()
   }
 }
 
@@ -56,12 +100,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const type = message?.type
   if (typeof type !== 'string' || !Object.hasOwn(handlers, type)) return
   // 동기 예외와 비동기 실패를 같은 응답 형식으로 처리한다.
-  const operation = Promise.resolve().then(() => handlers[type](message))
+  let activityStatus
+  const operation = Promise.resolve().then(() => handlers[type](message, status => { activityStatus = status }))
 
   // API 오류 메시지에 포함될 수 있는 탭 정보는 UI나 로그로 전달하지 않는다.
   operation.then(
-    data => sendResponse({ ok: true, data }),
-    () => sendResponse({ ok: false })
+    data => sendResponse({ ok: true, data, ...(activityStatus ? { activity: activityStatus } : {}) }),
+    () => sendResponse({ ok: false, ...(activityStatus ? { activity: activityStatus } : {}) })
   )
   return true
 })

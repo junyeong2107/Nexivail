@@ -1,4 +1,96 @@
 {
+  "activityTitle": {
+    "message": "보호 활동 기록"
+  },
+  "activityPolicy": {
+    "message": "기본값은 꺼짐입니다. 이 기기에 분 단위 시각, 작업과 결과만 저장합니다. 최대 200개를 7일간 보관하고 최근 20개를 표시합니다. 기록을 끄면 모두 삭제됩니다. 로컬 저장에 실패하면 일부 작업이 누락될 수 있습니다."
+  },
+  "activityEnable": {
+    "message": "보호 활동 기록하기"
+  },
+  "activityCount": {
+    "message": "저장된 기록 $COUNT$개",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "activityDamaged": {
+    "message": "일부 활동 데이터가 손상되어 확인된 기록만 표시합니다."
+  },
+  "activityRefresh": {
+    "message": "기록 새로고침"
+  },
+  "activityClear": {
+    "message": "전체 기록 삭제"
+  },
+  "activityConfirm": {
+    "message": "저장된 활동 기록을 모두 삭제할까요?"
+  },
+  "activityCancel": {
+    "message": "취소"
+  },
+  "activityOperationFailed": {
+    "message": "활동 저장소에서 작업을 완료하지 못했습니다. 다시 시도하세요."
+  },
+  "activityWriteFailed": {
+    "message": "보호 작업 결과는 별도로 표시됩니다. 활동 기록을 저장하지 못했습니다."
+  },
+  "activityType_domainOn": {
+    "message": "도메인 보호 켜기"
+  },
+  "activityType_domainOff": {
+    "message": "도메인 보호 끄기"
+  },
+  "activityType_blockList": {
+    "message": "도메인 차단 목록 변경"
+  },
+  "activityType_exceptionList": {
+    "message": "도메인 예외 목록 변경"
+  },
+  "activityType_ads": {
+    "message": "광고 차단 설정 변경"
+  },
+  "activityType_trackers": {
+    "message": "추적기 차단 설정 변경"
+  },
+  "activityType_siteExceptions": {
+    "message": "사이트 예외 변경"
+  },
+  "activityType_privacy": {
+    "message": "개인정보 위험 검사"
+  },
+  "activityType_domainRefresh": {
+    "message": "도메인 보호 재확인"
+  },
+  "activityType_filteringRefresh": {
+    "message": "광고·추적기 차단 재확인"
+  },
+  "activityType_domainListsSave": {
+    "message": "도메인 목록 저장"
+  },
+  "activityType_filteringSave": {
+    "message": "필터링 설정 저장"
+  },
+  "activityOutcome_success": {
+    "message": "완료"
+  },
+  "activityOutcome_failed": {
+    "message": "실패"
+  },
+  "activityOutcome_partial": {
+    "message": "부분 완료"
+  },
+  "activityOutcome_pending": {
+    "message": "적용 대기"
+  },
+  "activityOutcome_unverified": {
+    "message": "미확인"
+  },
+  "activityOutcome_saved": {
+    "message": "저장됨 · 보호 꺼짐"
+  },
   "privacyTitle": {
     "message": "개인정보 유출 위험"
   },

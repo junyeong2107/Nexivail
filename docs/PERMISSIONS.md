@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | `activeTab` | 사용자가 요청한 활성 탭의 주소 검사 | 사용자가 확장을 실행한 탭에서 Chrome이 제공하는 주소를 메모리에서 검사한다. 팝업에는 호스트와 분석 결과만 표시한다. |
 | `scripting` | 명시적 개인정보 위험 검사 | 활성 탭의 최상위 프레임에서 로컬 함수로 양식 속성만 확인하고, 문서 확인용으로 DOM 접근이 없는 함수를 실행한다. 페이지 입력값은 접근 범위에 포함하지 않는다. |
-| `storage` | 프로필별 사용자 설정 보존 | 표시 옵션, 도메인·광고·추적기 보호 상태의 저장 의도, 차단 호스트와 예외를 `chrome.storage.local`에 보관한다. |
+| `storage` | 프로필별 설정과 선택적 작업 기록 보존 | 표시 옵션, 보호 설정, 차단 호스트·예외를 `chrome.storage.local`에 보관한다. 활동 기록을 켜면 별도 키에 분 단위 시각, 작업 코드와 결과 코드만 보관한다. |
 | `declarativeNetRequest` | 사용자가 활성화한 HTTP·HTTPS 도메인 차단 및 광고·추적기 필터링 | Chrome이 정확 호스트의 요청과 선별된 제3자 광고·추적기 요청을 처리한다. Chrome 권한 경고는 **모든 페이지의 콘텐츠 차단**(영문 *Block content on any page*)이다. |
 
 차단에는 DNR `block`을 사용한다. 필터링 예외는 `allow`와 원본의 제한된 문서 예외에 한해 `allowAllRequests`를 사용한다. 상시 호스트 권한, `tabs`, `webRequest`, `webRequestBlocking`, `declarativeNetRequestFeedback`, `downloads`, `cookies`, `history`, `clipboardRead`, `debugger`, `unlimitedStorage`는 요구하지 않는다. [Chrome 권한 목록](https://developer.chrome.com/docs/extensions/reference/permissions-list) · [DNR 권한](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest#permissions)
@@ -14,3 +14,5 @@
 웹 스토어 제출 시 활성 탭 분석과 사용자가 선택한 로컬 도메인 보호·광고·추적기 필터링을 설명한다. 개인정보처리방침에는 프로필의 차단·예외 목록과 주소의 일시적 로컬 처리를 반영하고 권한 사용 목적을 개발자 대시보드에 기재한다. [웹 스토어 정책](https://developer.chrome.com/docs/webstore/program-policies/) · [사용자 데이터 FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)
 
 0.3.3의 추가 권한 설명에는 팝업 버튼, 검사 대상 최상위 문서, 일시적으로 처리하는 양식 대상 스킴·정규화 호스트 및 필드 유형, 결과의 미저장·외부 미전송을 기재한다. 양식 원문, 입력값, 사이트 저장소, 요청 본문과 헤더는 처리하지 않는다. [Chrome 웹 스토어 Limited Use](https://developer.chrome.com/docs/webstore/program-policies/limited-use)
+
+0.3.4 스토어 데이터 공개 항목에는 활동 기록이 기본 비활성이고, 명시적 선택 시에만 최대 200개·32 KiB·7일간 기기에 저장하며 조회·새 기록 저장 시 만료분을 정리한다고 적는다. 끄거나 전체 삭제를 확인하면 삭제된다. 개인정보 검사에는 작업 종류와 제한된 결과 코드만 사용한다. 도메인, 경로, 탭·문서 ID, 입력 정보와 요청별 차단 결과는 활동 기록에 포함하지 않는다. 동기화, 외부 전송 및 백업 경로가 없다. [데이터 공개 요건](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements)

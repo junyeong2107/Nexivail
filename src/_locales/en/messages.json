@@ -1,4 +1,96 @@
 {
+  "activityTitle": {
+    "message": "Protection activity"
+  },
+  "activityPolicy": {
+    "message": "Off by default. Stores only the minute, action and result on this device. Keeps up to 200 entries for 7 days and shows the latest 20. Turning recording off deletes all entries. Entries reflect your actions and may be missing if local storage fails."
+  },
+  "activityEnable": {
+    "message": "Record protection activity"
+  },
+  "activityCount": {
+    "message": "Stored entries: $COUNT$",
+    "placeholders": {
+      "COUNT": {
+        "content": "$1"
+      }
+    }
+  },
+  "activityDamaged": {
+    "message": "Some activity data was damaged. Only verified entries are shown."
+  },
+  "activityRefresh": {
+    "message": "Refresh activity"
+  },
+  "activityClear": {
+    "message": "Delete all activity"
+  },
+  "activityConfirm": {
+    "message": "Delete all stored activity records?"
+  },
+  "activityCancel": {
+    "message": "Cancel"
+  },
+  "activityOperationFailed": {
+    "message": "Activity storage could not complete this operation. Try again."
+  },
+  "activityWriteFailed": {
+    "message": "The protection action result is shown separately. Its activity record could not be saved."
+  },
+  "activityType_domainOn": {
+    "message": "Enable domain protection"
+  },
+  "activityType_domainOff": {
+    "message": "Disable domain protection"
+  },
+  "activityType_blockList": {
+    "message": "Edit domain blocklist"
+  },
+  "activityType_exceptionList": {
+    "message": "Edit domain exceptions"
+  },
+  "activityType_ads": {
+    "message": "Change ad blocking"
+  },
+  "activityType_trackers": {
+    "message": "Change tracker blocking"
+  },
+  "activityType_siteExceptions": {
+    "message": "Edit site exceptions"
+  },
+  "activityType_privacy": {
+    "message": "Check privacy exposure"
+  },
+  "activityType_domainRefresh": {
+    "message": "Verify domain protection"
+  },
+  "activityType_filteringRefresh": {
+    "message": "Verify ad and tracker blocking"
+  },
+  "activityType_domainListsSave": {
+    "message": "Save domain lists"
+  },
+  "activityType_filteringSave": {
+    "message": "Save filtering settings"
+  },
+  "activityOutcome_success": {
+    "message": "Completed"
+  },
+  "activityOutcome_failed": {
+    "message": "Failed"
+  },
+  "activityOutcome_partial": {
+    "message": "Partial"
+  },
+  "activityOutcome_pending": {
+    "message": "Pending"
+  },
+  "activityOutcome_unverified": {
+    "message": "Unverified"
+  },
+  "activityOutcome_saved": {
+    "message": "Saved while protection was off"
+  },
   "privacyTitle": {
     "message": "Privacy exposure"
   },
