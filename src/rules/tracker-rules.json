@@ -15,102 +15,203 @@
         "ping"
       ],
       "requestDomains": [
+        "api-js.mixpanel.com",
+        "api.mixpanel.com",
+        "b.scorecardresearch.com",
         "bam-cell.nr-data.net",
+        "bam.nr-data.net",
+        "c.clarity.ms",
+        "config.parsely.com",
         "dpm.demdex.net",
         "in.hotjar.com",
         "ping.chartbeat.net",
-        "script.hotjar.com"
-      ],
-      "excludedInitiatorDomains": [
-        "achaloto.com",
-        "bloomberg.co.jp",
-        "bloomberg.com",
-        "boots.no",
-        "checkout.platekompaniet.no",
-        "ebaumsworld.com",
-        "funker530.com",
-        "google.ae",
-        "google.at",
-        "google.be",
-        "google.bg",
-        "google.by",
-        "google.ca",
-        "google.ch",
-        "google.cl",
-        "google.co.id",
-        "google.co.il",
-        "google.co.in",
-        "google.co.jp",
-        "google.co.ke",
-        "google.co.kr",
-        "google.co.nz",
-        "google.co.th",
-        "google.co.uk",
-        "google.co.ve",
-        "google.co.za",
-        "google.com",
-        "google.com.ar",
-        "google.com.au",
-        "google.com.br",
-        "google.com.co",
-        "google.com.ec",
-        "google.com.eg",
-        "google.com.hk",
-        "google.com.mx",
-        "google.com.my",
-        "google.com.pe",
-        "google.com.ph",
-        "google.com.pk",
-        "google.com.py",
-        "google.com.sa",
-        "google.com.sg",
-        "google.com.tr",
-        "google.com.tw",
-        "google.com.ua",
-        "google.com.uy",
-        "google.com.vn",
-        "google.cz",
-        "google.de",
-        "google.dk",
-        "google.dz",
-        "google.ee",
-        "google.es",
-        "google.fi",
-        "google.fr",
-        "google.gr",
-        "google.hr",
-        "google.hu",
-        "google.ie",
-        "google.it",
-        "google.lt",
-        "google.lv",
-        "google.nl",
-        "google.no",
-        "google.pl",
-        "google.pt",
-        "google.ro",
-        "google.rs",
-        "google.ru",
-        "google.se",
-        "google.sk",
-        "idealo.at",
-        "idealo.co.uk",
-        "idealo.de",
-        "idealo.es",
-        "idealo.fr",
-        "idealo.it",
-        "kilimall.co.ke",
-        "myair.resmed.com",
-        "one.one.one.one",
-        "pagesix.com",
-        "tik.porn",
-        "tvinsider.com",
-        "washingtonexaminer.com"
+        "sb.scorecardresearch.com",
+        "script.hotjar.com",
+        "static.chartbeat.com",
+        "static.hotjar.com",
+        "www.clarity.ms"
       ]
     }
   },
   {
     "id": 2,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "/ga-tracking.min.js",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "boots.no",
+        "checkout.platekompaniet.no"
+      ],
+      "requestDomains": [
+        "api-js.mixpanel.com",
+        "api.mixpanel.com",
+        "b.scorecardresearch.com",
+        "bam-cell.nr-data.net",
+        "bam.nr-data.net",
+        "c.clarity.ms",
+        "config.parsely.com",
+        "dpm.demdex.net",
+        "in.hotjar.com",
+        "ping.chartbeat.net",
+        "sb.scorecardresearch.com",
+        "script.hotjar.com",
+        "static.chartbeat.com",
+        "static.hotjar.com",
+        "www.clarity.ms"
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||1.1.1.1/cdn-cgi/trace",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "xmlhttprequest"
+      ],
+      "initiatorDomains": [
+        "myair.resmed.com",
+        "one.one.one.one"
+      ],
+      "requestDomains": [
+        "api-js.mixpanel.com",
+        "api.mixpanel.com",
+        "b.scorecardresearch.com",
+        "bam-cell.nr-data.net",
+        "bam.nr-data.net",
+        "c.clarity.ms",
+        "config.parsely.com",
+        "dpm.demdex.net",
+        "in.hotjar.com",
+        "ping.chartbeat.net",
+        "sb.scorecardresearch.com",
+        "script.hotjar.com",
+        "static.chartbeat.com",
+        "static.hotjar.com",
+        "www.clarity.ms"
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||bam.nr-data.net^",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "kapwing.com"
+      ],
+      "requestDomains": [
+        "bam.nr-data.net"
+      ]
+    }
+  },
+  {
+    "id": 5,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||bam.nr-data.net^",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "xmlhttprequest"
+      ],
+      "initiatorDomains": [
+        "abema.tv"
+      ],
+      "requestDomains": [
+        "bam.nr-data.net"
+      ]
+    }
+  },
+  {
+    "id": 6,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||chartbeat.com/js/chartbeat_brightcove_plugin.js",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script",
+        "image",
+        "xmlhttprequest",
+        "ping"
+      ],
+      "initiatorDomains": [
+        "capital.it",
+        "deejay.it",
+        "m2o.it"
+      ],
+      "requestDomains": [
+        "static.chartbeat.com"
+      ]
+    }
+  },
+  {
+    "id": 7,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||clarity.ms/tag/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "craiovaforum.ro"
+      ],
+      "requestDomains": [
+        "c.clarity.ms",
+        "www.clarity.ms"
+      ]
+    }
+  },
+  {
+    "id": 8,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||clarity.ms/tag/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "phileweb.com"
+      ],
+      "requestDomains": [
+        "c.clarity.ms",
+        "www.clarity.ms"
+      ]
+    }
+  },
+  {
+    "id": 9,
     "priority": 2,
     "action": {
       "type": "allow"
@@ -123,11 +224,70 @@
         "image",
         "xmlhttprequest",
         "ping"
+      ],
+      "requestDomains": [
+        "api-js.mixpanel.com",
+        "api.mixpanel.com",
+        "b.scorecardresearch.com",
+        "bam-cell.nr-data.net",
+        "bam.nr-data.net",
+        "c.clarity.ms",
+        "config.parsely.com",
+        "dpm.demdex.net",
+        "in.hotjar.com",
+        "ping.chartbeat.net",
+        "sb.scorecardresearch.com",
+        "script.hotjar.com",
+        "static.chartbeat.com",
+        "static.hotjar.com",
+        "www.clarity.ms"
       ]
     }
   },
   {
-    "id": 3,
+    "id": 10,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||gtm.idealo.*/gtm.js?",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script",
+        "image",
+        "xmlhttprequest",
+        "ping"
+      ],
+      "initiatorDomains": [
+        "idealo.at",
+        "idealo.co.uk",
+        "idealo.de",
+        "idealo.es",
+        "idealo.fr",
+        "idealo.it"
+      ],
+      "requestDomains": [
+        "api-js.mixpanel.com",
+        "api.mixpanel.com",
+        "b.scorecardresearch.com",
+        "bam-cell.nr-data.net",
+        "bam.nr-data.net",
+        "c.clarity.ms",
+        "config.parsely.com",
+        "dpm.demdex.net",
+        "in.hotjar.com",
+        "ping.chartbeat.net",
+        "sb.scorecardresearch.com",
+        "script.hotjar.com",
+        "static.chartbeat.com",
+        "static.hotjar.com",
+        "www.clarity.ms"
+      ]
+    }
+  },
+  {
+    "id": 11,
     "priority": 2,
     "action": {
       "type": "allowAllRequests"
@@ -141,7 +301,7 @@
     }
   },
   {
-    "id": 4,
+    "id": 12,
     "priority": 2,
     "action": {
       "type": "allowAllRequests"
@@ -155,7 +315,62 @@
     }
   },
   {
-    "id": 5,
+    "id": 13,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||kilimall.com*/js/sensorsdata.min.js",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "kilimall.co.ke"
+      ],
+      "requestDomains": [
+        "api-js.mixpanel.com",
+        "api.mixpanel.com",
+        "b.scorecardresearch.com",
+        "bam-cell.nr-data.net",
+        "bam.nr-data.net",
+        "c.clarity.ms",
+        "config.parsely.com",
+        "dpm.demdex.net",
+        "in.hotjar.com",
+        "ping.chartbeat.net",
+        "sb.scorecardresearch.com",
+        "script.hotjar.com",
+        "static.chartbeat.com",
+        "static.hotjar.com",
+        "www.clarity.ms"
+      ]
+    }
+  },
+  {
+    "id": 14,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||mixpanel.com/track/?data=",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "xmlhttprequest"
+      ],
+      "initiatorDomains": [
+        "eloan.co.il"
+      ],
+      "requestDomains": [
+        "api-js.mixpanel.com",
+        "api.mixpanel.com"
+      ]
+    }
+  },
+  {
+    "id": 15,
     "priority": 2,
     "action": {
       "type": "allowAllRequests"
@@ -163,13 +378,168 @@
     "condition": {
       "urlFilter": "||optout.networkadvertising.org^",
       "resourceTypes": [
-        "main_frame",
-        "sub_frame"
+        "main_frame"
       ]
     }
   },
   {
-    "id": 6,
+    "id": 16,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||parsely.com/keys/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "wmmr.com",
+        "wrif.com"
+      ],
+      "requestDomains": [
+        "config.parsely.com"
+      ]
+    }
+  },
+  {
+    "id": 17,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||scorecardresearch.com/plugins/streaming-jwplayer/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "newstak.in"
+      ],
+      "requestDomains": [
+        "b.scorecardresearch.com",
+        "sb.scorecardresearch.com"
+      ]
+    }
+  },
+  {
+    "id": 18,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||scorecardresearch.com^*/streamingtag_plugin_jwplayer.js",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script",
+        "image",
+        "xmlhttprequest",
+        "ping"
+      ],
+      "requestDomains": [
+        "b.scorecardresearch.com",
+        "sb.scorecardresearch.com"
+      ]
+    }
+  },
+  {
+    "id": 19,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||sourcepointcmp.bloomberg.*/ccpa.js",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "bloomberg.co.jp",
+        "bloomberg.com"
+      ],
+      "requestDomains": [
+        "api-js.mixpanel.com",
+        "api.mixpanel.com",
+        "b.scorecardresearch.com",
+        "bam-cell.nr-data.net",
+        "bam.nr-data.net",
+        "c.clarity.ms",
+        "config.parsely.com",
+        "dpm.demdex.net",
+        "in.hotjar.com",
+        "ping.chartbeat.net",
+        "sb.scorecardresearch.com",
+        "script.hotjar.com",
+        "static.chartbeat.com",
+        "static.hotjar.com",
+        "www.clarity.ms"
+      ]
+    }
+  },
+  {
+    "id": 20,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||sourcepointcmp.bloomberg.*/mms/get_site_data?",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script",
+        "image",
+        "xmlhttprequest",
+        "ping"
+      ],
+      "initiatorDomains": [
+        "bloomberg.co.jp",
+        "bloomberg.com"
+      ],
+      "requestDomains": [
+        "api-js.mixpanel.com",
+        "api.mixpanel.com",
+        "b.scorecardresearch.com",
+        "bam-cell.nr-data.net",
+        "bam.nr-data.net",
+        "c.clarity.ms",
+        "config.parsely.com",
+        "dpm.demdex.net",
+        "in.hotjar.com",
+        "ping.chartbeat.net",
+        "sb.scorecardresearch.com",
+        "script.hotjar.com",
+        "static.chartbeat.com",
+        "static.hotjar.com",
+        "www.clarity.ms"
+      ]
+    }
+  },
+  {
+    "id": 21,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||static.hotjar.com/c/hotjar-",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "mercadopublico.cl"
+      ],
+      "requestDomains": [
+        "static.hotjar.com"
+      ]
+    }
+  },
+  {
+    "id": 22,
     "priority": 2,
     "action": {
       "type": "allowAllRequests"

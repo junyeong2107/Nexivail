@@ -37,6 +37,12 @@
       ]
     }
   },
+  "sharedDocumentExceptions": [
+    "@@||jokerly.com/Okidak/adSelectorDirect.htm?id=$document,subdocument",
+    "@@||jokerly.com/Okidak/vastChecker.htm$document,subdocument",
+    "@@||optout.networkadvertising.org^$document",
+    "@@||tab.gladly.io/newtab/|$document,subdocument"
+  ],
   "exceptions": [
     "easylist/easylist_allowlist.txt", "easylist/easylist_allowlist_dimensions.txt",
     "easylist/easylist_allowlist_general_hide.txt", "easylist/easylist_allowlist_popup.txt",

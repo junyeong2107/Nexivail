@@ -367,8 +367,10 @@
     "message": "광고·추적기 필터링 예외 사이트"
   },
   "filteringSitesNote": {
-    "message": "사이트 호스트를 한 줄에 하나씩 최대 50개 입력하세요. 요청을 시작한 사이트와 그 하위 도메인에 적용됩니다. 도메인 보호는 계속 적용됩니다."
+    "message": "사이트 호스트를 한 줄에 하나씩 최대 50개 입력하세요. 요청을 시작한 사이트와 그 하위 도메인에 적용됩니다. 공개 접미사와 IP는 입력할 수 없습니다. 도메인 보호는 계속 적용됩니다."
   },
+  "filteringExceptionsVerified": { "message": "사이트 예외 규칙을 확인했습니다." },
+  "filteringExceptionsUnverified": { "message": "사이트 예외 규칙이 대기 중이거나 확인되지 않았습니다." },
   "filteringScope": {
     "message": "선별된 제3자 HTTP·HTTPS 요청을 대상으로 합니다. 페이지 요소, 동일 사이트 광고, 영상 내 광고, WebSocket은 적용 범위에서 제외됩니다."
   },

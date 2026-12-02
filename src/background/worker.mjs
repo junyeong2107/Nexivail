@@ -10,22 +10,23 @@ const popupUrl = chrome.runtime.getURL('popup/index.html')
 const handlers = {
   inspect: message => inspectActiveTab(chrome.tabs, settings, {
     includeDomainLists: message.includeDomainLists !== false,
-    resolveProtection: protection.getStatusForInspection
+    resolveProtection: protection.getStatusForInspection,
+    resolveFiltering: message.includeFiltering === true
+      ? async intent => {
+          await filtering.initialize()
+          return filtering.statusForInspection(intent, message.includeExceptions === true)
+        }
+      : undefined
   }),
   setHostSignals: message => settings.setHostSignals(message.value),
   setDomainLists: message => protection.setDomainLists(message.value),
   setProtectionEnabled: message => protection.setEnabled(message.value),
   refreshProtection: () => protection.refresh(),
-  getFilteringStatus: async message => {
-    const status = filtering.getStatus(message.includeExceptions === true)
-    if (status.requested || status.state !== 'updating') return status
-    await filtering.initialize()
-    return filtering.getStatus(message.includeExceptions === true)
-  },
+  getFilteringStatus: message => filtering.readStatus(message.includeExceptions === true),
   setFilteringSettings: message => filtering.save(message.value),
   refreshFiltering: async message => {
     await filtering.refresh()
-    return filtering.getStatus(message.includeExceptions === true)
+    return filtering.readStatus(message.includeExceptions === true)
   }
 }
 

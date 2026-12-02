@@ -38,3 +38,5 @@ export function getDomainBoundary(hostname) {
     subdomainDepth: Math.max(0, labels.length - suffixSize - 1)
   }
 }
+
+export const isPublicSuffix = hostname => getDomainBoundary(hostname)?.registrableDomain === null

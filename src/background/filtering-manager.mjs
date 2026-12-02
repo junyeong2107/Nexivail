@@ -1,10 +1,14 @@
 import {
   FILTER_DATA_COMMIT, FILTER_EXCEPTION_ID, FILTER_PRIORITIES, FILTER_RESOURCE_TYPES, FILTER_RULESETS, FILTER_WEB
 } from '../rules/filtering-policy.mjs'
+import { isPublicSuffix } from '../core/domain-boundary.mjs'
 
 const ids = Object.values(FILTER_RULESETS)
 const types = [...new Set(Object.values(FILTER_RESOURCE_TYPES).flat())]
 const same = (a, b) => a?.length === b.length && b.every(value => a.includes(value))
+const sameIntent = (a, b) => a && b && a.valid === b.valid &&
+  a.adBlockingEnabled === b.adBlockingEnabled && a.trackerBlockingEnabled === b.trackerBlockingEnabled &&
+  same(a.exceptions, b.exceptions)
 
 function exceptionRule(initiatorDomains) {
   return {
@@ -41,11 +45,13 @@ export function createFilteringManager(dnr, settings) {
     return result
   }
 
-  function getStatus(includeExceptions = false) {
-    const { state, enabled, settings: desired } = last
+  function getStatus(includeExceptions = false, desired = last.settings) {
+    const { state, enabled } = last
+    const matches = desired === last.settings || sameIntent(desired, last.settings)
     return {
-      state: writes || checking || forcePending || checkedRevision !== revision ? 'updating' : state,
+      state: !matches || writes || checking || forcePending || checkedRevision !== revision ? 'updating' : state,
       enabled,
+      exceptionsApplied: matches ? last.exceptionsApplied ?? null : false,
       requested: desired && {
         adBlockingEnabled: desired.adBlockingEnabled,
         trackerBlockingEnabled: desired.trackerBlockingEnabled,
@@ -55,18 +61,25 @@ export function createFilteringManager(dnr, settings) {
     }
   }
 
+  function statusForInspection(desired, includeExceptions) {
+    // 2026-12-02 08:36:22 KST 기준은 마지막 이벤트의 적용 상태를 표시했다.
+    // 같은 날 09:07~09:11 KST 수정에서 현재 저장 의도와 확인 상태를 비교하도록 변경했다.
+    if (!sameIntent(desired, last.settings) && !checking && !writes && !scheduled) {
+      revision++
+      void schedule()
+    }
+    return getStatus(includeExceptions, desired)
+  }
+
   async function reconcile(force = false) {
     checking = true
     const started = revision
     let desired
     let enabled = null
+    let exceptionsApplied = null
     try {
       desired = await settings.getFilteringSettings()
-      const previous = last.settings
-      if (!force && last.state === 'ready' && desired.valid &&
-          desired.adBlockingEnabled === previous.adBlockingEnabled &&
-          desired.trackerBlockingEnabled === previous.trackerBlockingEnabled &&
-          same(previous.exceptions, desired.exceptions)) return
+      if (!force && last.state === 'ready' && sameIntent(desired, last.settings)) return
 
       const nativeIds = await dnr.getEnabledRulesets()
       enabled = ids.filter(id => nativeIds.includes(id))
@@ -75,6 +88,16 @@ export function createFilteringManager(dnr, settings) {
         return
       }
       if (!desired.valid) {
+        const [actual] = await dnr.getDynamicRules({ ruleIds: [FILTER_EXCEPTION_ID] })
+        const initiators = actual?.condition?.initiatorDomains
+        const retained = initiators?.filter(host => !isPublicSuffix(host))
+        // 손상 상태에서는 이미 적용된 정상 예외를 보존하고 공개 접미사만 제거한다.
+        if (started === revision && retained?.length < initiators?.length) {
+          await dnr.updateDynamicRules({
+            removeRuleIds: [FILTER_EXCEPTION_ID],
+            addRules: retained.length ? [exceptionRule(retained)] : []
+          })
+        }
         last = { state: 'needsRepair', enabled, settings: desired }
         return
       }
@@ -97,15 +120,17 @@ export function createFilteringManager(dnr, settings) {
         return
       }
       if (!matchesException(actual, expected)) {
+        exceptionsApplied = false
         await dnr.updateDynamicRules({
           removeRuleIds: actual ? [FILTER_EXCEPTION_ID] : [],
           addRules: expected ? [expected] : []
         })
       }
+      exceptionsApplied = true
       if (requested.length && started === revision) await applyStatic()
-      last = { state: started === revision ? 'ready' : 'updating', enabled, settings: desired }
+      last = { state: started === revision ? 'ready' : 'updating', enabled, settings: desired, exceptionsApplied }
     } catch {
-      last = { state: 'failed', enabled, settings: desired ?? null }
+      last = { state: 'failed', enabled, settings: desired ?? null, exceptionsApplied }
     } finally {
       checking = false
       checkedRevision = started
@@ -127,6 +152,14 @@ export function createFilteringManager(dnr, settings) {
 
   return {
     getStatus,
+    statusForInspection,
+    async readStatus(includeExceptions = false) {
+      try {
+        return statusForInspection(await settings.getFilteringSettings(), includeExceptions)
+      } catch {
+        return { ...getStatus(), state: 'failed', requested: null, exceptionsApplied: null }
+      }
+    },
     async initialize() {
       initialization ??= schedule().then(() => {})
       await initialization

@@ -56,13 +56,14 @@ function fixture() {
 
 test('components convert deterministically and preserve narrowly supported exceptions', () => {
   const filters = '!\n||ads.example.test^\n||ads.example.test^$third-party\n||skip.example.test^\n||other.test/path$script\n'
-  const exceptions = '@@||child.skip.example.test/path$script\n@@/generic/ad/*$script,domain=site.example.test\n@@||site.example.test/normal$document'
+  const exceptions = '@@||child.skip.example.test/path$script,sitekey=key\n@@/generic/ad/*$script,domain=site.example.test\n@@||site.example.test/normal$document'
   const expected = convertRules([filters], [exceptions], ['ads.example.test', 'skip.example.test'], 'ads')
   assert.deepEqual(convertRules([filters], [exceptions], ['skip.example.test', 'ads.example.test'], 'ads'), expected)
   assert.deepEqual(expected.rules[0].condition.requestDomains, ['ads.example.test'])
-  assert.deepEqual(expected.rules[0].condition.excludedInitiatorDomains, ['site.example.test'])
+  assert.equal(expected.rules[0].condition.excludedInitiatorDomains, undefined)
+  assert.deepEqual(expected.rules[1].condition.initiatorDomains, ['site.example.test'])
   assert.equal(expected.rules[0].condition.domainType, 'thirdParty')
-  assert.equal(expected.rules[1].action.type, 'allowAllRequests')
+  assert.equal(expected.rules[2].action.type, 'allowAllRequests')
   assert.ok(expected.rules.every(rule => rule.priority < 10 && !rule.condition.regexFilter))
   assert.equal(expected.stats.duplicate, 1)
   assert.equal(expected.stats.unsupported, 1)
@@ -187,4 +188,41 @@ test('filtering dynamic status and form messages are available in Korean and Eng
       assert.ok(translations[key]?.message, `${locale}: ${key}`)
     }
   }
+})
+
+test('status compares fresh storage before a delayed event and distinguishes applied exceptions', async () => {
+  const { manager, data } = fixture()
+  await manager.save(change(true, false, 'site.test'))
+  data.filteringSettings = { ...change(false, true), exceptions: ['new.test'] }
+  const status = await manager.readStatus(true)
+  assert.equal(status.state, 'updating')
+  assert.deepEqual(status.enabled, [ads])
+  assert.deepEqual(status.requested.exceptions, ['new.test'])
+  assert.equal(status.exceptionsApplied, false)
+  assert.deepEqual((await manager.settingsChanged()).enabled, [trackers])
+  assert.equal((await manager.readStatus()).exceptionsApplied, true)
+})
+
+test('PSL public and private suffixes cannot become site exceptions, including old stored rules', async () => {
+  const { manager, data, rules } = fixture()
+  await manager.save(change(true, false, 'tenant.github.io\nlocalhost\ncustom.internal'))
+  const rule = rules.get(FILTER_EXCEPTION_ID)
+  rule.condition.initiatorDomains.push('co.uk', 'github.io')
+  data.filteringSettings.exceptions.push('co.uk', 'github.io')
+  assert.equal((await manager.settingsChanged()).state, 'needsRepair')
+  assert.deepEqual(rules.get(FILTER_EXCEPTION_ID).condition.initiatorDomains, ['custom.internal', 'localhost', 'tenant.github.io'])
+  for (const name of ['co.kr', 'co.uk', 'github.io', '[::1]', '127.0.0.1']) {
+    await assert.rejects(manager.save(change(true, false, name)), TypeError)
+  }
+})
+
+test('scoped source exceptions retain URL and resource constraints instead of exempting a site', () => {
+  const { rules } = convertRules(['||ad.example.test^'], [
+    '@@||ad.example.test/approved.js$script,third-party,domain=publisher.test|~sub.publisher.test'
+  ], ['ad.example.test'], 'ads')
+  assert.equal(rules.length, 2)
+  assert.deepEqual(rules[1].condition, {
+    urlFilter: '||ad.example.test/approved.js', domainType: 'thirdParty', resourceTypes: ['script'],
+    requestDomains: ['ad.example.test'], initiatorDomains: ['publisher.test'], excludedInitiatorDomains: ['sub.publisher.test']
+  })
 })

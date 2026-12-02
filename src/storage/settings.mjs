@@ -1,5 +1,6 @@
 import { MAX_LIST_ENTRIES, normalizeDomainEntries, normalizeDomainList } from '../core/domain-validator.mjs'
 import { FILTER_EXCEPTION_LIMIT } from '../rules/filtering-policy.mjs'
+import { isPublicSuffix } from '../core/domain-boundary.mjs'
 
 const HOST_SIGNALS_KEY = 'showHostSignals'
 const DOMAIN_LISTS_KEY = 'domainLists'
@@ -8,7 +9,7 @@ export const PROTECTION_AWAITING_LISTS_KEY = 'protectionAwaitingLists'
 export const FILTERING_SETTINGS_KEY = 'filteringSettings'
 
 const filteringDefaults = { adBlockingEnabled: false, trackerBlockingEnabled: false, exceptions: [] }
-const supportedSite = host => !host.startsWith('[') && !/^\d+(?:\.\d+){3}$/.test(host)
+const supportedSite = host => !host.startsWith('[') && !/^\d+(?:\.\d+){3}$/.test(host) && !isPublicSuffix(host)
 
 function filteringToggles(value) {
   return typeof value?.adBlockingEnabled === 'boolean' && typeof value?.trackerBlockingEnabled === 'boolean'
@@ -140,17 +141,19 @@ export function createSettingsStore(area) {
     async markProtectionListsSeen() {
       await area.set({ [PROTECTION_AWAITING_LISTS_KEY]: false })
     },
-    async getSettings({ includeProtectionIntent = false } = {}) {
+    async getSettings({ includeProtectionIntent = false, includeFilteringIntent = false } = {}) {
       // 한 번 읽은 스냅샷을 검증하며, Set은 Worker 안에서 목록 대조에만 재사용한다.
       const startedAt = generation
       const keys = [HOST_SIGNALS_KEY, DOMAIN_LISTS_KEY]
       if (includeProtectionIntent) keys.push(PROTECTION_ENABLED_KEY, PROTECTION_AWAITING_LISTS_KEY)
+      if (includeFilteringIntent) keys.push(FILTERING_SETTINGS_KEY)
       const result = await area.get(keys)
       const lists = verifyDomainLists(result[DOMAIN_LISTS_KEY], startedAt)
       return {
         showHostSignals: hostSignalSetting(result[HOST_SIGNALS_KEY]),
         ...lists,
-        ...(includeProtectionIntent ? { protectionIntent: protectionIntent(result, lists) } : {})
+        ...(includeProtectionIntent ? { protectionIntent: protectionIntent(result, lists) } : {}),
+        ...(includeFilteringIntent ? { filteringIntent: readFilteringSettings(result[FILTERING_SETTINGS_KEY]) } : {})
       }
     },
     async getHostSignals() {

@@ -22,6 +22,7 @@ const ui = {
   filteringFields: document.querySelector('#filtering-fields'),
   filteringState: document.querySelector('#filtering-state'),
   filteringActive: document.querySelector('#filtering-active'),
+  filteringExceptionsState: document.querySelector('#filtering-exceptions-state'),
   filteringVersion: document.querySelector('#filtering-version'),
   filteringRetry: document.querySelector('#filtering-retry'),
   filteringSites: document.querySelector('#filtering-sites'),
@@ -83,8 +84,10 @@ function setBusy(busy) {
   ui.filteringRetry.disabled = busy
 }
 
-function renderFiltering({ state, enabled, dataVersion, requested }, fill) {
+function renderFiltering({ state, enabled, dataVersion, requested, exceptionsApplied }, fill) {
   ui.filteringState.textContent = message(`filtering_${state}`)
+  ui.filteringExceptionsState.textContent = message(exceptionsApplied === true
+    ? 'filteringExceptionsVerified' : 'filteringExceptionsUnverified')
   const active = []
   if (enabled?.includes(FILTER_RULESETS.ads)) active.push(message('filteringAds'))
   if (enabled?.includes(FILTER_RULESETS.trackers)) active.push(message('filteringTrackers'))
@@ -222,11 +225,13 @@ function renderResult(result, risk) {
   renderRisk(risk)
 }
 
-async function inspect() {
+async function inspect(includeFiltering = false) {
   clearResult('loading')
   try {
-    const { result, risk, showHostSignals, domainLists, protection } = await request('inspect', {
-      includeDomainLists: !loadedDomainLists
+    const { result, risk, showHostSignals, domainLists, protection, filtering } = await request('inspect', {
+      includeDomainLists: !loadedDomainLists,
+      includeFiltering,
+      includeExceptions: includeFiltering && !filteringLoaded
     })
     savedHostSignals = showHostSignals
     ui.hostSignals.checked = showHostSignals
@@ -234,18 +239,20 @@ async function inspect() {
     if (!loadedDomainLists) fillDomainLists(domainLists)
     renderDomainListIssues(domainLists)
     renderProtection(protection)
+    if (filtering) renderFiltering(filtering, !filteringLoaded)
     renderResult(result, risk)
   } catch {
     clearResult('inspectionError')
     renderProtection({ state: 'unverified', desiredEnabled: null, ruleCount: null })
     protectionLoaded = false
+    if (includeFiltering) await checkFiltering('getFilteringStatus', { includeExceptions: !filteringLoaded })
   }
 }
 
 async function refresh() {
   setBusy(true)
   ui.settingsError.hidden = true
-  await Promise.all([inspect(), checkFiltering('getFilteringStatus', { includeExceptions: !filteringLoaded })])
+  await inspect(true)
   setBusy(false)
 }
 

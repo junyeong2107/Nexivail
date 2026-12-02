@@ -15,7 +15,11 @@
 
 개발 시 주석과 빈 줄을 제외하고 호스트 전체에 대한 차단 중 엄격하게 해석 가능한 형식만 읽는다. `||host^`와 `||host^$third-party`에 근거한 선택 DNS 브랜치만 묶고 제3자 HTTP·HTTPS와 카테고리별 리소스 유형으로 좁힌다. 후보는 로그인, 결제, 동영상, CDN 등 혼용 서비스와 원본 허용 조건을 고려해 호스트 단위로 선별했다. DNS 정규화, 중복 제거, 호스트 경계, DNR 규칙 세트 한도와 생성물 재현성을 검사한다.
 
-호스트가 명시된 원본 네트워크 예외나 `badfilter`의 요청 호스트와 겹치면 후보 브랜치를 제외한다. 호스트가 없는 경로 예외에 양의 사이트 조건이 있으면 보수적으로 사이트 전체를 제외한다. 이 방식으로 소스가 허용하는 요청을 보존할 수 있는 대신, 해당 사이트에서 추가 요청도 통과할 수 있다. 정확히 옮길 수 있는 문서 예외 4개는 프레임과 원래 경로를 사용하며, `coremetrics.com`의 원본 스크립트 주소 예외 1개는 DNR URL 필터로 보존한다. 미지원 문법을 제한할 수 없는 예외로 판단하면 생성에 실패한다.
+광고와 추적기의 원본 네트워크 예외를 출처별로 처리한다. 변환 가능한 예외는 원래 URL 필터, 리소스 종류, 제3자 조건과 요청 개시 사이트의 포함·제외 조건을 유지한다. DNR `allow`에는 해당 카테고리의 요청 대상 호스트를 추가한다. 생성기는 두 카테고리 호스트의 포함 관계를 검사하므로 한쪽의 네트워크 예외가 다른 쪽의 차단을 해제하지 않는다. 예를 들어 `ads.pubmatic.com/adserver/js/`는 지정 사이트의 스크립트에만 허용한다.
+
+Chrome 123에서 호스트가 붙은 일반 URL 패턴, 리소스 종류 및 사이트 조건을 검토했다. 이번 배포의 차단 규칙은 기존 호스트 기반 방식을 유지하며, 경로 조건은 원본 예외를 보존하는 데 사용한다. 지원할 수 없는 예외나 `badfilter`는 관련 호스트 차단을 제외한다. 호스트가 없고 포함 사이트만 알 수 있는 미지원 예외는 해당 요청 개시 범위를 차단 대상에서 제외한다. 범위를 제한할 수 없는 예외는 빌드를 중단한다.
+
+프레임 단위 원본 문서 예외 4개는 자식 요청에도 영향을 주므로 `allowAllRequests`로 보존한다. 이 4개만 두 세트에 공유하며 범위를 `document`와 `subdocument` 원본 조합에 맞춘다. 기존 84개 공통 사이트 제외는 현재 생성물에 없다. 우선순위 10의 정확 호스트 차단은 이 문서 예외와 네트워크 예외보다 우선한다. [DNR 조건과 규칙 우선순위](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest)
 
 | 집계 | EasyList | EasyPrivacy |
 | --- | ---: | ---: |
@@ -24,16 +28,19 @@
 | 미지원 차단 문법 | 705 | 45 |
 | 후보 범위 밖 원본 호스트 | 44,924 | 3,060 |
 | 수동 검토한 후보 브랜치 | 10 | 15 |
-| 보수적인 예외 처리로 제외된 후보 | 7 | 10 |
-| 배포 대상 호스트 | 3 | 5 |
-| 실제 배포 DNR 규칙 | 6 | 6 |
+| 예외 변환 불가로 제외된 후보 | 0 | 0 |
+| 배포 대상 호스트 | 10 | 15 |
+| 해당 범위 밖 네트워크 예외 | 736 | 845 |
+| 카테고리 네트워크 허용 규칙 | 12 | 17 |
+| 공유 문서 허용 규칙 | 4 | 4 |
+| 실제 배포 DNR 규칙 | 17 | 22 |
 
-공통으로 확인한 원본 네트워크 예외는 1,614개다. 필터링 범위 밖 691개, 제한된 사이트로 보존한 11개, 호스트 경계에서 검토한 907개, DNR로 옮긴 5개를 포함한다. 제외 사이트 도메인 84개를 각 차단 규칙에 적용한다. 각 세트의 규칙은 도메인을 묶는 차단 규칙 1개와 원본 예외 5개다.
+각 세트에 여러 호스트를 묶은 차단 규칙 한 개가 있다. 배포 JSON에는 공유 문서 허용이 세트별로 포함되므로 전체는 차단 2개와 허용 37개다. 초기 배포 대비 광고 호스트 7개, 추적기 호스트 10개를 추가했다.
 
 | 구분 | 배포 대상 호스트 |
 | --- | --- |
-| 광고 | `banners.adform.net`, `image2.pubmatic.com`, `u.openx.net` |
-| 추적기 | `bam-cell.nr-data.net`, `dpm.demdex.net`, `in.hotjar.com`, `ping.chartbeat.net`, `script.hotjar.com` |
+| 광고 | `ad.doubleclick.net`, `ads.pubmatic.com`, `ads.rubiconproject.com`, `banners.adform.net`, `fastlane.rubiconproject.com`, `ib.adnxs.com`, `image2.pubmatic.com`, `paid.outbrain.com`, `secure.adnxs.com`, `u.openx.net` |
+| 추적기 | `api-js.mixpanel.com`, `api.mixpanel.com`, `b.scorecardresearch.com`, `bam-cell.nr-data.net`, `bam.nr-data.net`, `c.clarity.ms`, `config.parsely.com`, `dpm.demdex.net`, `in.hotjar.com`, `ping.chartbeat.net`, `sb.scorecardresearch.com`, `script.hotjar.com`, `static.chartbeat.com`, `static.hotjar.com`, `www.clarity.ms` |
 
 범용 URL·정규식 차단, 스크립트 주입, 리디렉션, CNAME 추적, 요소 숨김 및 팝업을 흉내 내지 않는다. 공개 사이트의 로그인·결제·동영상은 시험하지 않았다. 제3자 리소스 중 정상 기능과 혼용되는 요청은 차단될 수 있다. 문제가 생긴 사이트는 두 기능의 공통 사이트 예외에 추가할 수 있다.
 

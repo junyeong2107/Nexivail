@@ -367,8 +367,10 @@
     "message": "Sites excluded from ad and tracker filtering"
   },
   "filteringSitesNote": {
-    "message": "Enter up to 50 site hostnames, one per line. Includes subdomains of the site that started the request. Domain protection still applies."
+    "message": "Enter up to 50 site hostnames, one per line. Includes subdomains of the request initiator. Public suffixes and IP addresses are excluded. Domain protection still applies."
   },
+  "filteringExceptionsVerified": { "message": "Site exception rules verified." },
+  "filteringExceptionsUnverified": { "message": "Site exception rules are pending or unverified." },
   "filteringScope": {
     "message": "Covers selected third-party HTTP and HTTPS endpoints. Page elements, same-site and in-video ads, and WebSocket traffic are outside this coverage."
   },

@@ -15,18 +15,366 @@
         "xmlhttprequest"
       ],
       "requestDomains": [
+        "ad.doubleclick.net",
+        "ads.pubmatic.com",
+        "ads.rubiconproject.com",
         "banners.adform.net",
+        "fastlane.rubiconproject.com",
+        "ib.adnxs.com",
         "image2.pubmatic.com",
+        "paid.outbrain.com",
+        "secure.adnxs.com",
         "u.openx.net"
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "/api/models?",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script",
+        "image",
+        "sub_frame",
+        "xmlhttprequest"
       ],
-      "excludedInitiatorDomains": [
-        "achaloto.com",
-        "bloomberg.co.jp",
-        "bloomberg.com",
-        "boots.no",
-        "checkout.platekompaniet.no",
+      "initiatorDomains": [
+        "tik.porn"
+      ],
+      "requestDomains": [
+        "ad.doubleclick.net",
+        "ads.pubmatic.com",
+        "ads.rubiconproject.com",
+        "banners.adform.net",
+        "fastlane.rubiconproject.com",
+        "ib.adnxs.com",
+        "image2.pubmatic.com",
+        "paid.outbrain.com",
+        "secure.adnxs.com",
+        "u.openx.net"
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "/api/v2/models-online?",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script",
+        "image",
+        "sub_frame",
+        "xmlhttprequest"
+      ],
+      "initiatorDomains": [
+        "tik.porn"
+      ],
+      "requestDomains": [
+        "ad.doubleclick.net",
+        "ads.pubmatic.com",
+        "ads.rubiconproject.com",
+        "banners.adform.net",
+        "fastlane.rubiconproject.com",
+        "ib.adnxs.com",
+        "image2.pubmatic.com",
+        "paid.outbrain.com",
+        "secure.adnxs.com",
+        "u.openx.net"
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "/banner/ad/*",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "image"
+      ],
+      "initiatorDomains": [
+        "achaloto.com"
+      ],
+      "requestDomains": [
+        "ad.doubleclick.net",
+        "ads.pubmatic.com",
+        "ads.rubiconproject.com",
+        "banners.adform.net",
+        "fastlane.rubiconproject.com",
+        "ib.adnxs.com",
+        "image2.pubmatic.com",
+        "paid.outbrain.com",
+        "secure.adnxs.com",
+        "u.openx.net"
+      ]
+    }
+  },
+  {
+    "id": 5,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||adnxs.com/ast/ast.js",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script",
+        "image",
+        "sub_frame",
+        "xmlhttprequest"
+      ],
+      "initiatorDomains": [
+        "zone.msn.com"
+      ],
+      "requestDomains": [
+        "ib.adnxs.com",
+        "secure.adnxs.com"
+      ]
+    }
+  },
+  {
+    "id": 6,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||ads.pubmatic.com/AdServer/js/pwtSync/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script",
+        "sub_frame"
+      ],
+      "initiatorDomains": [
+        "dnaindia.com",
+        "independent.co.uk"
+      ],
+      "requestDomains": [
+        "ads.pubmatic.com"
+      ]
+    }
+  },
+  {
+    "id": 7,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||ads.pubmatic.com/adserver/js/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "wionews.com",
+        "zeebiz.com"
+      ],
+      "requestDomains": [
+        "ads.pubmatic.com"
+      ]
+    }
+  },
+  {
+    "id": 8,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||ads.rubiconproject.com/prebid/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "drudgereport.com",
+        "everydayhealth.com"
+      ],
+      "requestDomains": [
+        "ads.rubiconproject.com"
+      ]
+    }
+  },
+  {
+    "id": 9,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||connatix.com*/connatix.player.",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
         "ebaumsworld.com",
         "funker530.com",
+        "pagesix.com",
+        "tvinsider.com",
+        "washingtonexaminer.com"
+      ],
+      "requestDomains": [
+        "ad.doubleclick.net",
+        "ads.pubmatic.com",
+        "ads.rubiconproject.com",
+        "banners.adform.net",
+        "fastlane.rubiconproject.com",
+        "ib.adnxs.com",
+        "image2.pubmatic.com",
+        "paid.outbrain.com",
+        "secure.adnxs.com",
+        "u.openx.net"
+      ]
+    }
+  },
+  {
+    "id": 10,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||doubleclick.net/ddm/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "image"
+      ],
+      "initiatorDomains": [
+        "aetv.com",
+        "fyi.tv",
+        "history.com",
+        "mylifetime.com"
+      ],
+      "requestDomains": [
+        "ad.doubleclick.net"
+      ]
+    }
+  },
+  {
+    "id": 11,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||doubleclick.net/|",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "xmlhttprequest"
+      ],
+      "initiatorDomains": [
+        "tvnz.co.nz"
+      ],
+      "requestDomains": [
+        "ad.doubleclick.net"
+      ]
+    }
+  },
+  {
+    "id": 12,
+    "priority": 2,
+    "action": {
+      "type": "allowAllRequests"
+    },
+    "condition": {
+      "urlFilter": "||jokerly.com/Okidak/adSelectorDirect.htm?id=",
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    }
+  },
+  {
+    "id": 13,
+    "priority": 2,
+    "action": {
+      "type": "allowAllRequests"
+    },
+    "condition": {
+      "urlFilter": "||jokerly.com/Okidak/vastChecker.htm",
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    }
+  },
+  {
+    "id": 14,
+    "priority": 2,
+    "action": {
+      "type": "allowAllRequests"
+    },
+    "condition": {
+      "urlFilter": "||optout.networkadvertising.org^",
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 15,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||rubiconproject.com/prebid/dynamic/",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "script"
+      ],
+      "initiatorDomains": [
+        "ask.com",
+        "journaldequebec.com"
+      ],
+      "requestDomains": [
+        "ads.rubiconproject.com",
+        "fastlane.rubiconproject.com"
+      ]
+    }
+  },
+  {
+    "id": 16,
+    "priority": 2,
+    "action": {
+      "type": "allowAllRequests"
+    },
+    "condition": {
+      "urlFilter": "||tab.gladly.io/newtab/|",
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame"
+      ]
+    }
+  },
+  {
+    "id": 17,
+    "priority": 2,
+    "action": {
+      "type": "allow"
+    },
+    "condition": {
+      "urlFilter": "||www.google.*/search?",
+      "domainType": "thirdParty",
+      "resourceTypes": [
+        "xmlhttprequest"
+      ],
+      "initiatorDomains": [
         "google.ae",
         "google.at",
         "google.be",
@@ -90,93 +438,19 @@
         "google.rs",
         "google.ru",
         "google.se",
-        "google.sk",
-        "idealo.at",
-        "idealo.co.uk",
-        "idealo.de",
-        "idealo.es",
-        "idealo.fr",
-        "idealo.it",
-        "kilimall.co.ke",
-        "myair.resmed.com",
-        "one.one.one.one",
-        "pagesix.com",
-        "tik.porn",
-        "tvinsider.com",
-        "washingtonexaminer.com"
-      ]
-    }
-  },
-  {
-    "id": 2,
-    "priority": 2,
-    "action": {
-      "type": "allow"
-    },
-    "condition": {
-      "urlFilter": "||coremetrics.com*/eluminate.js",
-      "domainType": "thirdParty",
-      "resourceTypes": [
-        "script",
-        "image",
-        "sub_frame",
-        "xmlhttprequest"
-      ]
-    }
-  },
-  {
-    "id": 3,
-    "priority": 2,
-    "action": {
-      "type": "allowAllRequests"
-    },
-    "condition": {
-      "urlFilter": "||jokerly.com/Okidak/adSelectorDirect.htm?id=",
-      "resourceTypes": [
-        "main_frame",
-        "sub_frame"
-      ]
-    }
-  },
-  {
-    "id": 4,
-    "priority": 2,
-    "action": {
-      "type": "allowAllRequests"
-    },
-    "condition": {
-      "urlFilter": "||jokerly.com/Okidak/vastChecker.htm",
-      "resourceTypes": [
-        "main_frame",
-        "sub_frame"
-      ]
-    }
-  },
-  {
-    "id": 5,
-    "priority": 2,
-    "action": {
-      "type": "allowAllRequests"
-    },
-    "condition": {
-      "urlFilter": "||optout.networkadvertising.org^",
-      "resourceTypes": [
-        "main_frame",
-        "sub_frame"
-      ]
-    }
-  },
-  {
-    "id": 6,
-    "priority": 2,
-    "action": {
-      "type": "allowAllRequests"
-    },
-    "condition": {
-      "urlFilter": "||tab.gladly.io/newtab/|",
-      "resourceTypes": [
-        "main_frame",
-        "sub_frame"
+        "google.sk"
+      ],
+      "requestDomains": [
+        "ad.doubleclick.net",
+        "ads.pubmatic.com",
+        "ads.rubiconproject.com",
+        "banners.adform.net",
+        "fastlane.rubiconproject.com",
+        "ib.adnxs.com",
+        "image2.pubmatic.com",
+        "paid.outbrain.com",
+        "secure.adnxs.com",
+        "u.openx.net"
       ]
     }
   }
