@@ -77,3 +77,9 @@ Phase 3.2의 `background/filtering-manager.mjs`는 `filteringSettings`의 저장
 [Phase 2 완료 보고서](PHASE_2_REPORT.md) · [1~3단계 이전 검증 기록](VERIFICATION_REPORT.md)
 
 [호환성](COMPATIBILITY.md) · [의존성과 라이선스](DEPENDENCIES.md) · [Phase 2.5 검증 보고서](REFACTORING_REPORT.md)
+
+## Phase 3.5 필터링 스냅샷과 결과 전달
+
+`getSettings()`와 `getFilteringSettings()`는 각 호출에서 실제 Storage 값을 읽는다. 정상 불리언과 정규화된 순서의 예외 목록이 모두 일치할 때에만 검증된 불변 스냅샷 하나를 재사용한다. 입력이 달라지면 검증을 다시 수행한다. DNR 규칙으로 전달할 예외 배열은 규칙 생성 시 복사한다.
+
+개인정보 검사 결과와 활동 기록은 시점이 다를 수 있다. 활동 기록은 페이지 검사 완료 시점의 결과 코드를 남긴다. Storage 쓰기를 기다리는 중 탭이나 문서가 바뀌면 팝업에는 `changed`가 반환된다. 작업 결과를 재기록하거나 삭제 세대 정책을 수정할 필요가 없다. [회귀 시험](PHASE_3_5_REPORT.md)

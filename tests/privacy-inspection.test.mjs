@@ -242,3 +242,41 @@ test('every privacy result has Korean and English text, with no persistent conte
   assert.equal(manifest.host_permissions, undefined)
   assert.equal(manifest.content_scripts, undefined)
 })
+
+test('a completed scan is recorded once when tab changes during append, while the popup receives changed', async () => {
+  for (const trigger of ['tab', 'document']) {
+    let active = 8
+    let onUpdated
+    const tabs = {
+      query: async () => [{ id: active, windowId: 1, url: 'https://shop.example.com/' }],
+      onUpdated: { addListener: fn => { onUpdated = fn }, removeListener: () => { onUpdated = undefined } }
+    }
+    let injections = 0
+    const inspect = createPrivacyInspection(tabs, { async executeScript() {
+      return [{ frameId: 0, documentId: 'initial', result: ++injections === 1 ? metadata : true }]
+    } })
+    const { promise: reachedAppend, resolve: started } = Promise.withResolvers()
+    const { promise: waiting, resolve: complete } = Promise.withResolvers()
+    const writes = []
+    const record = createActivityRecorder({
+      begin: async () => 'activity-generation',
+      async append(_, rows) {
+        writes.push(rows)
+        started()
+        return waiting
+      }
+    })
+    const operation = record((observe, finish) => inspect({
+      beforeDelivery: latest => finish(() => observe(['privacy'], privacyOutcome(latest())))
+    }), 'privacy', () => {})
+    await reachedAppend
+    assert.deepEqual(await inspect(), { status: 'busy' })
+    if (trigger === 'tab') active = 9
+    else onUpdated(8, { status: 'loading' })
+    complete(true)
+    assert.deepEqual(await operation, { status: 'changed' })
+    assert.deepEqual(writes, [[{ type: 'privacy', outcome: 'success' }]])
+    assert.equal(injections, 2)
+    assert.equal(onUpdated, undefined)
+  }
+})

@@ -223,3 +223,36 @@ test('the bundled PSL is reproducible and preserves public, private, wildcard an
   }
   assert.equal(getDomainBoundary('example.test'), null)
 })
+
+test('filtering settings reuse only the canonical value found in the current Storage read', async () => {
+  let persisted = { adBlockingEnabled: true, trackerBlockingEnabled: false, exceptions: ['first.example.test'] }
+  let reads = 0
+  const store = createSettingsStore({
+    async get() { reads++; return { filteringSettings: structuredClone(persisted) } }
+  })
+  const initial = await store.getFilteringSettings()
+  assert.strictEqual((await store.getSettings({ includeFilteringIntent: true })).filteringIntent, initial)
+  assert.equal(reads, 2)
+  assert.throws(() => initial.exceptions.push('other.example.test'), TypeError)
+
+  // 변경 이벤트를 받기 전이어도 실제로 읽은 예외와 스위치를 사용한다.
+  persisted = { ...persisted, trackerBlockingEnabled: true, exceptions: ['second.example.test'] }
+  const changed = await store.getFilteringSettings()
+  assert.deepEqual(changed.exceptions, ['second.example.test'])
+  assert.equal(changed.trackerBlockingEnabled, true)
+  assert.notStrictEqual(changed, initial)
+  assert.strictEqual(await store.getFilteringSettings(), changed)
+
+  persisted = { ...persisted, exceptions: ['second.example.test', 'bad/path'] }
+  assert.equal((await store.getFilteringSettings()).valid, false)
+  persisted = { ...persisted, exceptions: ['SECOND.EXAMPLE.TEST.'] }
+  const noncanonical = await store.getFilteringSettings()
+  assert.equal(noncanonical.valid, true)
+  assert.deepEqual(noncanonical.exceptions, changed.exceptions)
+  assert.notStrictEqual(await store.getFilteringSettings(), noncanonical)
+
+  persisted = undefined
+  assert.deepEqual(await store.getFilteringSettings(), {
+    adBlockingEnabled: false, trackerBlockingEnabled: false, exceptions: [], valid: true
+  })
+})

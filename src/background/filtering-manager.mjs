@@ -15,7 +15,7 @@ function exceptionRule(initiatorDomains) {
     id: FILTER_EXCEPTION_ID,
     priority: FILTER_PRIORITIES.siteException,
     action: { type: 'allow' },
-    condition: { ...FILTER_WEB, initiatorDomains, resourceTypes: types }
+    condition: { ...FILTER_WEB, initiatorDomains: [...initiatorDomains], resourceTypes: types }
   }
 }
 

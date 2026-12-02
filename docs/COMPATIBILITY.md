@@ -25,3 +25,7 @@ Chrome 123에서는 실제 팝업·메시지·Storage에 합성 탭 데이터를
 Phase 3.2에서는 배포 호스트명을 루프백으로 매핑해 HTTP·HTTPS 차단과 WS/WSS 통과를 확인했다. 광고·추적기 세트 동작은 제3자 요청 및 지정 유형으로 제한한다. Chrome 및 다른 확장 프로그램의 독립 정책은 실제 요청 결과에 영향을 줄 수 있다. [Phase 3.2 브라우저 시험](PHASE_3_2_REPORT.md)
 
 로컬 IntelliJ IDEA의 JDK 21 설정은 유지했다. 개발·테스트는 Node.js 24.23.0 LTS가 기본이며 26.14.0 LTS에서도 검증했다. Node는 브라우저 런타임이나 배포 ZIP의 의존성이 아니다. [Node.js 릴리스 정책](https://nodejs.org/en/about/previous-releases)
+
+## Phase 3.5 호환성 재검증
+
+Chrome 123.0.6312.122 및 158.0.8127.89에서 배포 구성으로 정확 호스트 보호, 정적 필터, Worker 자연 종료 및 재시작을 시험했다. 최소 Chrome은 123이다. 실제 툴바 클릭을 통한 `activeTab` 부여는 수동 검증 항목이다. 루프백 호스트 접근을 허용한 별도 시험본을 사용한 결과는 종합 보고서에서 확인할 수 있다. [브라우저별 시험 범위](PHASE_3_5_REPORT.md)

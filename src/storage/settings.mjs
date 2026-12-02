@@ -27,6 +27,17 @@ function readFilteringSettings(value) {
   }
 }
 
+function matchesStoredFiltering(saved, snapshot) {
+  if (saved?.adBlockingEnabled !== snapshot.adBlockingEnabled ||
+      saved?.trackerBlockingEnabled !== snapshot.trackerBlockingEnabled) return false
+  const entries = saved.exceptions
+  if (!Array.isArray(entries) || entries.length !== snapshot.exceptions.length) return false
+  for (let i = 0; i < entries.length; i++) {
+    if (entries[i] !== snapshot.exceptions[i]) return false
+  }
+  return true
+}
+
 function hostSignalSetting(value) {
   // 누락되거나 형식이 다른 저장값에는 기본 설정을 적용한다.
   return typeof value === 'boolean' ? value : true
@@ -82,7 +93,20 @@ function protectionIntent(result, { domainLists, verifiedLists }) {
 
 export function createSettingsStore(area) {
   let cached
+  let cachedFiltering
   let generation = 0
+
+  function verifyFiltering(saved) {
+    // 이벤트를 받기 전이어도 실제 저장소 스냅샷을 비교한 뒤에만 정규화 결과를 사용한다.
+    if (cachedFiltering && matchesStoredFiltering(saved, cachedFiltering)) return cachedFiltering
+    const snapshot = readFilteringSettings(saved)
+    cachedFiltering = undefined
+    if (snapshot.valid && matchesStoredFiltering(saved, snapshot)) {
+      Object.freeze(snapshot.exceptions)
+      cachedFiltering = Object.freeze(snapshot)
+    }
+    return snapshot
+  }
 
   function invalidateDomainLists() {
     cached = undefined
@@ -114,7 +138,7 @@ export function createSettingsStore(area) {
     invalidateDomainLists,
     async getFilteringSettings() {
       const stored = await area.get(FILTERING_SETTINGS_KEY)
-      return readFilteringSettings(stored[FILTERING_SETTINGS_KEY])
+      return verifyFiltering(stored[FILTERING_SETTINGS_KEY])
     },
     async setFilteringSettings(value) {
       if (!filteringToggles(value)) throw new TypeError('Invalid filtering switches')
@@ -155,7 +179,7 @@ export function createSettingsStore(area) {
         showHostSignals: hostSignalSetting(result[HOST_SIGNALS_KEY]),
         ...lists,
         ...(includeProtectionIntent ? { protectionIntent: protectionIntent(result, lists) } : {}),
-        ...(includeFilteringIntent ? { filteringIntent: readFilteringSettings(result[FILTERING_SETTINGS_KEY]) } : {})
+        ...(includeFilteringIntent ? { filteringIntent: verifyFiltering(result[FILTERING_SETTINGS_KEY]) } : {})
       }
     },
     async getHostSignals() {

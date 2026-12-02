@@ -126,3 +126,7 @@ tar.exe -tf dist/Nexivail.zip
 로컬 개발과 현재 기능의 운영에 별도 비용이 없다. Chrome 웹 스토어에서 처음 발행할 개발자 계정에는 일회성 등록비가 있다. [개발자 등록 안내](https://developer.chrome.com/docs/webstore/register)
 
 공개 배포 전 실제 데이터 처리와 일치하는 개인정보처리방침을 공개하고, 개발자 대시보드에 해당 링크와 데이터 처리 내역을 등록한다. 로컬 처리도 공시 대상이다. [Chrome 확장 문서](https://developer.chrome.com/docs/extensions/) · [웹 스토어 정책](https://developer.chrome.com/docs/webstore/program-policies/) · [사용자 데이터 FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)
+
+## 0.3.5 종합 검증
+
+일반 URL 검사에 포함되는 필터링 설정은 매번 실제 Storage 값과 대조한다. 정규화된 사이트 예외 목록이 같을 때는 확인된 스냅샷을 재사용한다. 개인정보 검사가 완료된 뒤 기록을 저장하는 중에 페이지가 바뀌면 팝업은 이전 페이지의 결과를 숨긴다. 이미 완료된 검사는 활동 기록에 남을 수 있다. [종합 검증 결과 및 수동 시험 절차](docs/PHASE_3_5_REPORT.md)

@@ -65,3 +65,7 @@ Google·NAVER·YouTube의 공개 페이지를 임시 Chrome 프로필에서 열�
 - `webRequestBlocking`은 일반 배포 MV3 확장의 차단 경로로 사용할 수 없다. 관측용 `webRequest` 역시 권한과 요청 범위의 제한을 받는다. 향후 관측을 구현할 경우 실제로 확인한 신호만 UI에 표시하고 인증 정보나 요청 본문은 수집하지 않는다. [webRequest API](https://developer.chrome.com/docs/extensions/reference/api/webRequest)
 
 이 검토는 스토어 제출이나 승인 결과를 뜻하지 않는다. **4단계 진입 전에는 3단계 구현과 Chrome에서의 실시간 보호 검증이 필요하다.** 현재 작업은 1·2단계 안정화와 3단계 상태 확인이다.
+
+## Phase 3.5 후속 검증
+
+이전 검증 기록은 당시 구현 상태를 기준으로 한다. 0.3.5의 URL 분석, 실시간 차단, 개인정보 검사, 활동 기록에 대한 최신 검증과 이전 미검증 항목의 상태를 별도 보고서에 기록했다. [Phase 3.5 종합 검증](PHASE_3_5_REPORT.md)
