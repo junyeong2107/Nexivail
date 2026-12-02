@@ -30,7 +30,8 @@ export function collectPrivacy() {
     }
     if (name !== 'input' && name !== 'textarea' && name !== 'select' && name !== 'button') continue
     if (++controls > 1_000) { limits.add('controlLimit'); continue }
-    if (element.disabled) continue
+    // 첫 legend의 예외를 포함해 브라우저가 판단한 실제 비활성 상태를 사용한다.
+    if (Element.prototype.matches.call(element, ':disabled')) continue
     const owner = element.form
     if (!forms.has(owner) && owner) {
       if (forms.size === 100) limits.add('formLimit')

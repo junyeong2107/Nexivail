@@ -80,6 +80,10 @@ function withDocument(t, elements, baseURI = 'https://form.example.org/path/?syn
   globalThis.Element = class {
     getAttribute(key) { return this.getAttribute(key) }
     hasAttribute(key) { return this.getAttribute(key) !== null }
+    matches(selector) {
+      assert.equal(selector, ':disabled')
+      return this.disabled || this.disabledByFieldset || false
+    }
   }
   globalThis.location = new URL('https://shop.example.com/?synthetic-secret')
   globalThis.document = { baseURI, createTreeWalker: () => {
@@ -119,6 +123,17 @@ test('unsupported schemes, dialog, malformed actions and unvisited elements rema
   assert.equal(result.routes[0].userInfo, true)
   assert.doesNotMatch(JSON.stringify(result), /synthetic-secret|collect|mailto/)
   assert.equal(analyzePrivacy(page, result).status, 'partial')
+})
+
+test('controls disabled by a fieldset do not add sensitive GET or submit override signals', t => {
+  const form = node('form', { action: '', method: 'get' })
+  withDocument(t, [form, node('input', {}, { form, type: 'search' }),
+    node('input', {}, { form, type: 'password', disabledByFieldset: true }),
+    node('button', { formaction: 'http://outside.example.net/' }, { form, type: 'submit', disabledByFieldset: true })])
+  const result = collectPrivacy()
+  assert.equal(result.sensitive, false)
+  assert.equal(result.routes.length, 1)
+  assert.deepEqual(analyzePrivacy(page, result).signals, [])
 })
 
 test('inspection bounds concurrent requests and removes temporary tab listeners on change or close', async () => {
