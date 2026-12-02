@@ -92,7 +92,7 @@ test('manifest entry resources, Chrome floor and translated evidence remain avai
   const manifest = JSON.parse(read('manifest.json'))
   assert.equal(manifest.minimum_chrome_version, '123')
   assert.equal(manifest.manifest_version, 3)
-  assert.deepEqual(manifest.permissions, ['activeTab', 'storage', 'declarativeNetRequest'])
+  assert.deepEqual(manifest.permissions, ['activeTab', 'storage', 'declarativeNetRequest', 'scripting'])
   assert.equal(manifest.host_permissions, undefined)
   assert.ok(manifest.content_security_policy.extension_pages.includes("connect-src 'none'"))
   for (const file of ['background/rule-manager.mjs', 'core/rule-compiler.mjs', 'rules/protection-policy.mjs']) {

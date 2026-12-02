@@ -188,6 +188,7 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   assert.equal(chromeMock.runtime.onMessage.addListener.mock.callCount(), 1)
   const unexpectedResponse = t.mock.fn()
   for (const sender of [{ id: 'other', url }, { id, url: `${url}?different` }]) {
+    assert.equal(listener({ type: 'inspectPrivacy', tabId: 999 }, sender, unexpectedResponse), undefined)
     assert.equal(listener({ type: 'setHostSignals', value: true }, sender, unexpectedResponse), undefined)
     assert.equal(listener({ type: 'setProtectionEnabled', value: true }, sender, unexpectedResponse), undefined)
     assert.equal(listener({ type: 'refreshProtection' }, sender, unexpectedResponse), undefined)

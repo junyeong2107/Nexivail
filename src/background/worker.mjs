@@ -1,4 +1,5 @@
 import { inspectActiveTab } from './inspection.mjs'
+import { createPrivacyInspection } from './privacy-inspection.mjs'
 import { createRuleManager } from './rule-manager.mjs'
 import { createFilteringManager } from './filtering-manager.mjs'
 import { createSettingsStore, FILTERING_SETTINGS_KEY, PROTECTION_AWAITING_LISTS_KEY, PROTECTION_ENABLED_KEY } from '../storage/settings.mjs'
@@ -6,6 +7,7 @@ import { createSettingsStore, FILTERING_SETTINGS_KEY, PROTECTION_AWAITING_LISTS_
 const settings = createSettingsStore(chrome.storage.local)
 const protection = createRuleManager(chrome.declarativeNetRequest, settings)
 const filtering = createFilteringManager(chrome.declarativeNetRequest, settings)
+const inspectPrivacy = createPrivacyInspection(chrome.tabs, chrome.scripting)
 const popupUrl = chrome.runtime.getURL('popup/index.html')
 const handlers = {
   inspect: message => inspectActiveTab(chrome.tabs, settings, {
@@ -18,6 +20,7 @@ const handlers = {
         }
       : undefined
   }),
+  inspectPrivacy,
   setHostSignals: message => settings.setHostSignals(message.value),
   setDomainLists: message => protection.setDomainLists(message.value),
   setProtectionEnabled: message => protection.setEnabled(message.value),

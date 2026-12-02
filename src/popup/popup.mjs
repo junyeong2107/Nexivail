@@ -332,3 +332,40 @@ ui.hostSignals.addEventListener('change', async () => {
 })
 
 void refresh()
+
+const privacyButton = document.querySelector('#privacy-inspect')
+const privacyState = document.querySelector('#privacy-state')
+const privacyFindings = document.querySelector('#privacy-findings')
+let privacyRun = 0
+
+ui.refresh.addEventListener('click', () => {
+  // 기본 재검사 후에도 이전 페이지의 개인정보 결과를 재사용하지 않는다.
+  privacyRun++
+  privacyState.textContent = message('privacy_idle')
+  privacyFindings.replaceChildren()
+  privacyFindings.hidden = true
+})
+
+privacyButton.addEventListener('click', async () => {
+  const run = ++privacyRun
+  privacyButton.disabled = true
+  privacyState.textContent = message('privacy_running')
+  privacyFindings.replaceChildren()
+  privacyFindings.hidden = true
+  try {
+    const result = await request('inspectPrivacy')
+    if (run !== privacyRun) return
+    const state = result.status === 'complete' && !result.signals.length ? 'clear' : result.status
+    privacyState.textContent = message(`privacy_${state}`)
+    for (const code of [...(result.signals ?? []), ...(result.limits ?? []), ...(result.areas ?? [])]) {
+      const item = document.createElement('li')
+      item.textContent = message(`privacy_${code}`)
+      privacyFindings.append(item)
+    }
+    privacyFindings.hidden = !privacyFindings.childElementCount
+  } catch {
+    if (run === privacyRun) privacyState.textContent = message('privacy_failed')
+  } finally {
+    privacyButton.disabled = false
+  }
+})

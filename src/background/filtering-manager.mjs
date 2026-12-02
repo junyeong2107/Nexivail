@@ -48,10 +48,12 @@ export function createFilteringManager(dnr, settings) {
   function getStatus(includeExceptions = false, desired = last.settings) {
     const { state, enabled } = last
     const matches = desired === last.settings || sameIntent(desired, last.settings)
+    const updating = !matches || writes || checking || forcePending || checkedRevision !== revision
     return {
-      state: !matches || writes || checking || forcePending || checkedRevision !== revision ? 'updating' : state,
+      state: updating ? 'updating' : state,
       enabled,
-      exceptionsApplied: matches ? last.exceptionsApplied ?? null : false,
+      // 이전 예외의 확인 결과는 갱신 중인 설정의 확인 결과로 재사용하지 않는다.
+      exceptionsApplied: !matches ? false : updating ? null : last.exceptionsApplied ?? null,
       requested: desired && {
         adBlockingEnabled: desired.adBlockingEnabled,
         trackerBlockingEnabled: desired.trackerBlockingEnabled,

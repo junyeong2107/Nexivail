@@ -64,9 +64,14 @@ HTTP와 HTTPS는 연결 방식으로 따로 표시한다. 인증 관련 단어, 
 
 선별된 제3자 HTTP·HTTPS 광고 스크립트·이미지·프레임·XHR/Fetch와 추적 스크립트·픽셀·XHR/Fetch·비콘만 대상으로 한다. 동일 사이트 광고, 영상 내 광고, CSS와 DOM 조작, WebSocket은 범위 밖이다. 차단 횟수는 제공하지 않는다. [데이터 출처 및 라이선스](docs/FILTER_DATA.md) · [구현 및 실제 요청 검증](docs/PHASE_3_2_REPORT.md)
 
+## 개인정보 위험 검사
+
+현재 페이지에서 툴바의 Nexivail을 열고 **개인정보 위험 검사**를 누른다. 최상위 문서에 선언된 양식에서 HTTP 민감 입력·전송, GET의 주소 노출 가능성, 다른 출처나 등록 도메인으로의 제출을 확인한다. 일반 URL 검사와 별도이며 실제 제출을 감시하거나 차단하지 않는다. 검사 결과와 대상 호스트는 자동 저장되지 않는다. [검사 범위 및 검증](docs/PHASE_3_3_REPORT.md)
+
 ## 권한 및 데이터 처리
 
 - `activeTab`은 사용자가 확장을 실행한 탭의 주소를 일시적으로 읽는 데 사용한다.
+- `scripting`은 사용자가 개인정보 위험 검사를 누른 경우에만 해당 탭의 최상위 문서에서 로컬 검사 함수를 한 번 실행하고 문서가 그대로인지 확인하는 데 사용한다.
 - `storage`는 호스트 의심 신호 표시, 보호 사용 여부, 차단·예외 호스트, 광고·추적기 설정과 사이트 예외를 해당 프로필의 `chrome.storage.local`에 저장하는 데 사용한다.
 - `declarativeNetRequest`는 브라우저 차단 규칙을 등록한다. Chrome은 **모든 페이지의 콘텐츠 차단**을 권한 경고로 표시할 수 있다. 확장이 모든 페이지 주소를 읽는 호스트 권한은 요청하지 않는다. [권한과 데이터 처리](docs/PERMISSIONS.md)
 - 주소는 브라우저 안에서 일시적으로 분석한다. 경로는 최대 4,096자까지 분석하며 쿼리와 프래그먼트의 내용은 검사하지 않는다. 전체 주소, 경로의 원문이나 복호화된 내용, 탭 기록, 인증 값은 팝업으로 전달하거나 저장·외부 전송하지 않는다. 서버, 유료 API, 외부 실행 코드가 없다.
@@ -104,11 +109,12 @@ tar.exe -a -cf dist/Nexivail.zip -C src manifest.json `
   core/domain-boundary.mjs core/url-structure.mjs rules/public-suffix-rules.mjs rules/risk-policy.mjs `
   core/rule-compiler.mjs rules/protection-policy.mjs storage/settings.mjs popup/index.html popup/popup.css popup/popup.mjs `
   rules/filtering-policy.mjs rules/ads-rules.json rules/tracker-rules.json rules/filter-data-NOTICE.txt `
+  background/privacy-inspection.mjs content/privacy-inspector.mjs core/privacy-analyzer.mjs `
   _locales/en/messages.json _locales/ko/messages.json
 tar.exe -tf dist/Nexivail.zip
 ```
 
-목록에 파일 27개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. PSL 모듈의 MPL 2.0 고지와 변환 필터 데이터의 CC BY-SA 3.0 고지를 포함한다. 두 데이터의 원본과 생성기는 저장소에서 확인할 수 있다. `.git/`, `.idea/`, 테스트, 프로젝트 문서, 원본 필터는 로컬 개발용이다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [필터 데이터 재현](docs/FILTER_DATA.md) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
+목록에 파일 30개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. PSL 모듈의 MPL 2.0 고지와 변환 필터 데이터의 CC BY-SA 3.0 고지를 포함한다. 두 데이터의 원본과 생성기는 저장소에서 확인할 수 있다. `.git/`, `.idea/`, 테스트, 프로젝트 문서, 원본 필터는 로컬 개발용이다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [필터 데이터 재현](docs/FILTER_DATA.md) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
 
 로컬 개발과 현재 기능의 운영에 별도 비용이 없다. Chrome 웹 스토어에서 처음 발행할 개발자 계정에는 일회성 등록비가 있다. [개발자 등록 안내](https://developer.chrome.com/docs/webstore/register)
 

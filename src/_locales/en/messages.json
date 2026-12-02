@@ -1,4 +1,109 @@
 {
+  "privacyTitle": {
+    "message": "Privacy exposure"
+  },
+  "privacyInspect": {
+    "message": "Check privacy risks"
+  },
+  "privacyScope": {
+    "message": "Checks declared form settings in the current top-level page. It does not read field values or verify an actual transfer."
+  },
+  "privacy_idle": {
+    "message": "Privacy check has not run."
+  },
+  "privacy_running": {
+    "message": "Checking form settings…"
+  },
+  "privacy_complete": {
+    "message": "Finished checking the available form settings."
+  },
+  "privacy_clear": {
+    "message": "No signals found in the checked form settings."
+  },
+  "privacy_partial": {
+    "message": "Partial check. Some settings or page areas could not be verified."
+  },
+  "privacy_busy": {
+    "message": "Another privacy check is running."
+  },
+  "privacy_unavailable": {
+    "message": "The active page address is unavailable or tab access has not been granted."
+  },
+  "privacy_unsupported": {
+    "message": "This page type cannot be checked."
+  },
+  "privacy_denied": {
+    "message": "Chrome denied access or could not run the check on this page."
+  },
+  "privacy_changed": {
+    "message": "The active tab or document changed. Run the check again."
+  },
+  "privacy_failed": {
+    "message": "The privacy check could not verify its result."
+  },
+  "privacy_httpInput": {
+    "message": "A password or other sensitive field is present on an HTTP page."
+  },
+  "privacy_localHttpInput": {
+    "message": "A sensitive field is present on a local HTTP page."
+  },
+  "privacy_httpDestination": {
+    "message": "An HTTPS page declares an HTTP form destination."
+  },
+  "privacy_otherOrigin": {
+    "message": "A form declares a different origin within the same site or a different port or scheme."
+  },
+  "privacy_externalDomain": {
+    "message": "A form declares a destination on a different registrable domain. Sign-in and payment providers can legitimately use this pattern."
+  },
+  "privacy_sensitiveGet": {
+    "message": "A possible GET submission can put sensitive field data in the URL."
+  },
+  "privacy_userInfoTarget": {
+    "message": "A form destination declares a URL user information field."
+  },
+  "privacy_unknownBoundary": {
+    "message": "The registrable domain relationship could not be established."
+  },
+  "privacy_domLimit": {
+    "message": "The element limit was reached."
+  },
+  "privacy_formLimit": {
+    "message": "The form limit was reached."
+  },
+  "privacy_controlLimit": {
+    "message": "The input and submit control limit was reached."
+  },
+  "privacy_submitLimit": {
+    "message": "Some alternate submit destinations exceeded the limit."
+  },
+  "privacy_attributeLimit": {
+    "message": "Some form attributes exceeded the length limit."
+  },
+  "privacy_routeLimit": {
+    "message": "Some distinct destinations exceeded the result limit."
+  },
+  "privacy_invalidTarget": {
+    "message": "A declared destination could not be resolved."
+  },
+  "privacy_unsupportedTarget": {
+    "message": "Some forms use unsupported destination schemes."
+  },
+  "privacy_dialog": {
+    "message": "Dialog form submissions were outside this check."
+  },
+  "privacy_frames": {
+    "message": "Embedded frames were not inspected."
+  },
+  "privacy_shadow": {
+    "message": "Shadow DOM contents were not inspected."
+  },
+  "privacy_embedded": {
+    "message": "Embedded or custom content was not inspected."
+  },
+  "privacy_unassociated": {
+    "message": "Some sensitive fields had no associated HTML form."
+  },
   "extensionDescription": {
     "message": "Check the active tab for URL warning signs and optionally block listed hosts on your device."
   },

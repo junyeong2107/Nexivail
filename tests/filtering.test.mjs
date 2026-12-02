@@ -130,8 +130,8 @@ test('concurrent requests settle in order without duplicate DNR updates', async 
 
 test('manifest declares packaged disabled filter sets and generated files are reproducible', () => {
   const manifest = JSON.parse(readFileSync(new URL('../src/manifest.json', import.meta.url)))
-  assert.equal(manifest.version, '0.3.2')
-  assert.deepEqual(manifest.permissions, ['activeTab', 'storage', 'declarativeNetRequest'])
+  assert.equal(manifest.version, '0.3.3')
+  assert.deepEqual(manifest.permissions, ['activeTab', 'storage', 'declarativeNetRequest', 'scripting'])
   assert.deepEqual(manifest.declarative_net_request.rule_resources.map(({ id, enabled }) => [id, enabled]), [
     [ads, false], [trackers, false]
   ])
@@ -161,6 +161,7 @@ test('late external settings change prevents stale enable and schedules a single
   const scheduled = manager.settingsChanged()
   assert.strictEqual(manager.settingsChanged(), scheduled)
   assert.equal(manager.getStatus().state, 'updating')
+  assert.equal(manager.getStatus().exceptionsApplied, null)
   release()
   await saving
   assert.deepEqual((await scheduled).enabled, [trackers])
