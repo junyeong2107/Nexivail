@@ -11,6 +11,7 @@ const source = path.resolve('src')
 const chrome123 = process.env.NEX_PHASE42_CHROME
 const parent = path.resolve(os.tmpdir())
 const prefix = 'nexivail-phase42-profile-'
+const extraTextNames = Array.from({ length: 9 }, (_, index) => 'fixture-' + index + '.txt')
 
 async function until(check, timeout = 12000) {
   const deadline = performance.now() + timeout
@@ -61,7 +62,7 @@ class Browser {
       if (!pending) return
       this.requests.delete(message.id)
       clearTimeout(pending.timer)
-      if (message.error) pending.reject(Error(message.error.message))
+      if (message.error) pending.reject(Error(pending.method + ': ' + message.error.message))
       else pending.resolve(message.result)
     }
     return version.Browser
@@ -75,7 +76,7 @@ class Browser {
         reject(Error('Timed out: ' + method))
       }, timeout)
       timer.unref()
-      this.requests.set(id, { resolve, reject, timer })
+      this.requests.set(id, { resolve, reject, timer, method })
       this.socket.send(JSON.stringify({ id, method, params, sessionId }))
     })
   }
@@ -155,6 +156,11 @@ async function startFixture() {
     '/fixture.txt': { name: 'fixture.txt', type: 'text/plain', bytes: 'Nexivail loopback fixture.\n' },
     '/fixture.pdf': { name: 'fixture.pdf', type: 'application/pdf', bytes: pdf }
   }
+  for (const name of extraTextNames) {
+    samples['/' + name] = { ...samples['/fixture.txt'], name }
+  }
+  const mismatchedName = extraTextNames.at(-1)
+  samples['/' + mismatchedName] = { ...samples['/fixture.pdf'], name: mismatchedName }
   const server = http.createServer((request, response) => {
     const item = samples[request.url]
     if (item) {
@@ -208,14 +214,15 @@ async function measuredMessage(browser, popup, message, count) {
   return { timeMs: summarize(times), bytes: summarize(bytes), first, last }
 }
 
-async function nativeDownloads(browser, origin) {
+async function nativeDownloads(browser, origin, names = ['fixture.txt', 'fixture.pdf']) {
   const directory = path.join(browser.profile, 'nexivail-fixtures')
-  fs.mkdirSync(directory)
+  fs.mkdirSync(directory, { recursive: true })
   // 브라우저가 직접 다운로드하고 이 격리 프로필 아래에만 저장한다.
   await browser.call('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: directory, eventsEnabled: true })
-  const tab = await browser.tab('about:blank')
+  const tab = await browser.tab(origin)
   try {
-    for (const name of ['fixture.txt', 'fixture.pdf']) {
+    await until(() => browser.evaluate(tab.sid, "document.title === 'Nexivail Phase 4.2 loopback'"))
+    for (const name of names) {
       await browser.call('Page.navigate', { url: origin + '/' + name }, tab.sid)
       await until(() => fs.existsSync(path.join(directory, name)))
     }
@@ -324,10 +331,10 @@ async function waitForWorkerExit(browser, worker, popup) {
     processCpuSeconds: cpuDelta(initial, await cpuSnapshot(browser)) }
 }
 
-function assertRedacted(result) {
+function assertRedacted(result, expectedCount = 2) {
   assert(['complete', 'partial'].includes(result.status), q(result))
-  assert.equal(result.items.length, 2)
-  assert.doesNotMatch(q(result), /localhost|fixture\.(?:txt|pdf)|nexivail-fixture-private|unused-private-sentinel/)
+  assert.equal(result.items.length, expectedCount)
+  assert.doesNotMatch(q(result), /localhost|fixture(?:-\d+)?\.(?:txt|pdf)|nexivail-fixture-private|unused-private-sentinel/)
 }
 
 function instrumentScanClick() {
@@ -355,18 +362,51 @@ const isActionable = (browser, popup, selector) => browser.evaluate(popup.sid,
   `Boolean(document.querySelector(${q(selector)})?.getClientRects().length &&
     !document.querySelector(${q(selector)}).disabled)`)
 
-async function scanUi(browser, popup) {
+async function scanUi(browser, popup, expectedCount = 2) {
   await browser.evaluate(popup.sid, '(' + instrumentScanClick + ')()')
   await click(browser, popup, '[data-view-button="protection"]')
   await until(() => isActionable(browser, popup, scanButton))
   await click(browser, popup, scanButton)
   const sample = await until(() => browser.evaluate(popup.sid, 'phase42UiScan'))
   assert(sample.data.ok)
-  assertRedacted(sample.data.data)
-  await until(() => browser.evaluate(popup.sid, "document.querySelector('#download-items').childElementCount === 2"))
+  assertRedacted(sample.data.data, expectedCount)
+  await until(() => browser.evaluate(popup.sid,
+    "document.querySelector('#download-items').childElementCount === " + expectedCount))
   const preview = await browser.evaluate(popup.sid, "document.querySelector('#download-items').textContent")
   assert.doesNotMatch(preview, /localhost|fixture\.(?:txt|pdf)|nexivail-fixture-private|unused-private-sentinel/)
-  return { timeMs: sample.durationMs, bytes: sample.bytes, data: sample.data.data, rendered: 2 }
+  return { timeMs: sample.durationMs, bytes: sample.bytes, data: sample.data.data, rendered: expectedCount }
+}
+
+async function boundsScenario(browser, id, origin) {
+  const popup = await openPopup(browser, id)
+  const worker = await browser.attach((await until(() => browser.worker())).targetId)
+  assert.equal((await request(browser, popup, 'setDownloadEnabled', true)).data.enabled, true)
+  await nativeDownloads(browser, origin, ['fixture.txt'])
+  const one = await scanUi(browser, popup, 1)
+  const files = await nativeDownloads(browser, origin, ['fixture.pdf', ...extraTextNames])
+  assert.equal(files.length, 11)
+  const ten = await scanUi(browser, popup, 10)
+  assert(ten.data.items.some(item => item.signals.includes('mimeMismatch')))
+
+  // 실제 조회 시작 뒤 응답만 보류해 팝업이 닫히는 순서를 재현한다.
+  await browser.evaluate(worker, `globalThis.nativeSearch = chrome.downloads.search.bind(chrome.downloads);
+    chrome.downloads.search = async query => {
+      const result = await nativeSearch(query);
+      await new Promise(resolve => { globalThis.releaseDownloadSearch = resolve });
+      chrome.downloads.search = nativeSearch;
+      return result;
+    }; true`)
+  await click(browser, popup, scanButton)
+  await until(() => browser.evaluate(worker, "typeof releaseDownloadSearch === 'function'"))
+  await browser.call('Target.closeTarget', { targetId: popup.targetId })
+  await browser.evaluate(worker, 'releaseDownloadSearch(); true')
+
+  const reopened = await openPopup(browser, id)
+  await click(browser, reopened, '[data-view-button="protection"]')
+  await until(() => isActionable(browser, reopened, scanButton))
+  assert.equal(await browser.evaluate(reopened.sid, "document.querySelector('#download-items').childElementCount"), 0)
+  assert.equal((await scanUi(browser, reopened, 10)).rendered, 10)
+  return { browserHistory: files.length, one, ten, closedDuringSearch: true, reopenedWithoutResults: true }
 }
 
 async function runtimeScenario(browser, id, label, round, origin, runIdle) {
@@ -508,7 +548,7 @@ function benchmarkSource(sourcePath, work, label, round) {
 async function main() {
   const mode = process.argv[2] ?? 'bench'
   const count = Number(process.argv[3] ?? (mode === 'bench' ? 3 : 1))
-  assert(['bench', 'normal', 'mock'].includes(mode), 'Use bench, normal, or mock')
+  assert(['bench', 'normal', 'mock', 'bounds'].includes(mode), 'Use bench, normal, mock, or bounds')
   assert(Number.isSafeInteger(count) && count >= 1 && count <= 10, 'Invalid run count')
   const tmpPrefix = 'nexivail-phase42-run-'
   const work = fs.mkdtempSync(path.join(parent, tmpPrefix))
@@ -528,7 +568,7 @@ async function main() {
     let previousUrl
     for (let round = 1; round <= count; round++) {
       for (const [label, sourcePath] of targets) {
-        const root = mode === 'bench' ? benchmarkSource(sourcePath, work, label, round) : sourcePath
+        const root = mode === 'bench' || mode === 'bounds' ? benchmarkSource(sourcePath, work, label, round) : sourcePath
         const profile = fs.mkdtempSync(path.join(parent, prefix))
         const browser = new Browser(profile, root)
         try {
@@ -537,7 +577,8 @@ async function main() {
             : (await browser.call('Extensions.loadUnpacked', { path: root })).id
           const result = mode === 'bench'
             ? await runtimeScenario(browser, id, label, round, origin, process.env.NEX_PHASE42_IDLE === '1')
-            : await packagedScenario(browser, id, origin, mode === 'mock')
+            : mode === 'bounds' ? await boundsScenario(browser, id, origin)
+              : await packagedScenario(browser, id, origin, mode === 'mock')
           if (mode === 'bench') {
             if (label === 'baseline') previousUrl = result.url.response
             else if (previousUrl) assert.deepEqual(result.url.response, previousUrl)
