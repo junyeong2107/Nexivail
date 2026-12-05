@@ -39,3 +39,9 @@ Node.js 24.23.0에서 각 버전을 일곱 개 독립 프로세스에서 교대�
 분석 시간 범위는 기준 203.7–213.2ms와 수정 197.9–230.8ms로 겹쳤다. 초기화 측정에는 로컬 파일 읽기와 모듈 로딩이 포함된다. 힙은 Node 프로세스 값이며 Chrome Worker 단독 메모리로 해석하지 않는다. 별도 초기화 경로나 캐시를 추가하지 않았다.
 
 배포 ZIP 항목 45개를 README 허용 목록과 소스 해시로 대조했다. 기존 135,988B에서 136,763B로 775B 증가했다. SHA-256은 `0ab94be316fb58e5544ee00b314eeb3c06cc125c22363a016615cadc78f12c9a`다. 제품 Manifest, 브라우저 권한 및 CSP를 유지했다.
+
+## 출시 전 최종 보완
+
+- 기존 아홉 가지 확장자를 유지한다. GGUF, Safetensors, ONNX 문서와 IANA 등록 목록, PyTorch의 ZIP 컨테이너 문서를 대조했다. 공개 GGUF와 Safetensors 예시 양쪽에서 HTTP HEAD 최종 응답은 `200 application/octet-stream`이었다. 파일 본문은 받지 않았다. `binary/octet-stream`은 호환성을 위한 일반 바이너리 표기로 유지한다. 둘 다 후보 분류나 안전성 판정의 근거로 사용하지 않는다. 비표준·누락·잘못된 MIME은 미확인 상태를 보존하며, 알려진 MIME의 불일치와 Chrome 자체 위험은 화면에서 별개로 표시한다. [GGUF 형식](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md) · [Safetensors 형식](https://huggingface.co/docs/safetensors/index) · [ONNX 형식](https://onnx.ai/onnx/intro/concepts.html) · [IANA 등록 목록](https://www.iana.org/assignments/media-types) · [PyTorch 직렬화](https://docs.pytorch.org/docs/stable/notes/serialization) · [Safetensors 응답 예시](https://huggingface.co/optimum-intel-internal-testing/tiny-random-bert/blob/main/model.safetensors) · [GGUF 응답 예시](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/blob/main/SmolLM2-135M-Instruct-Q4_K_M.gguf)
+- 모델 파일 후보의 범위 안내와 직렬화·체크포인트의 범위 안내를 결과 영역에 각각 최대 한 번 표시한다. 역직렬화 주의, MIME 불일치와 Chrome 판정 등 파일별 근거는 각 결과에 남는다. 압축 파일 안의 항목은 검사 범위에 포함되지 않는다.
+- 파일명의 끝 점과 공백을 뒤에서 한 번만 검사한다. 길이 제한, Windows·POSIX 경로, 대소문자, 양자화·분할 이름과 방향 제어 문자 처리는 기존과 같다. 기준판과 같은 형식·파일명·MIME·URL을 조합한 13,770건에서 전체 출력이 일치했다. [최종 종합 최적화](PRE_RELEASE_OPTIMIZATION_REPORT.md#최종-종합-최적화)

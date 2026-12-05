@@ -2,6 +2,8 @@
 
 0.5.0에서 Worker·팝업·설정 페이지 힙을 분리해 반복 검사 전후를 확인한 결과는 [출시 전 최적화 보고서](PRE_RELEASE_OPTIMIZATION_REPORT.md)에 기록했다.
 
+모델 안내를 포함한 최신 0.5.0의 Node 분석기 힙과 Chrome 반복 검사는 [최종 종합 최적화](PRE_RELEASE_OPTIMIZATION_REPORT.md#최종-종합-최적화)를 참고한다. Node 힙과 브라우저의 Worker·팝업 JS 힙은 각각 별도의 지표다.
+
 ## 측정 환경
 
 - 기준 커밋은 `ec3572e95a8d4a3262b89dc365c034f870f68ab0`이다. Windows x64 10.0.26300과 AMD Ryzen 5 3600에서 기준판과 수정본을 비교했다. Node 24.23.0은 동일한 탭과 복제형 Storage 모의를 사용했다. 브라우저 프로파일은 Chrome 158.0.8127.37의 별도 임시 프로필에서 실제 MV3 Worker, 확장 팝업, IPC와 Chrome Storage를 사용했다. 탭 URL은 안전한 합성 값으로 공급했다.

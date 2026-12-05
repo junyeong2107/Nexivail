@@ -1,4 +1,5 @@
 const DOWNLOADS_PERMISSION = { permissions: ['downloads'] }
+const STATUS_ATTEMPTS = 2
 const SCAN_STATES = new Set(['disabled', 'permission', 'failed', 'busy', 'changed', 'excluded', 'empty', 'partial', 'complete'])
 const FILE_KINDS = new Set(['executable', 'script', 'shortcut', 'macro', 'archive', 'document',
   'model', 'serialized', 'checkpoint', 'other', 'unknown'])
@@ -18,6 +19,8 @@ export function mountDownloads({ request, message }) {
   const retry = document.getElementById('download-retry')
   const inspect = document.getElementById('download-inspect')
   const scanStatus = document.getElementById('download-scan-state')
+  const modelScope = document.getElementById('download-model-scope')
+  const serializedScope = document.getElementById('download-serialized-scope')
   const results = document.getElementById('download-items')
   const excluded = chrome.extension?.inIncognitoContext === true
   let view
@@ -63,8 +66,8 @@ export function mountDownloads({ request, message }) {
     loading = true
     renderStatus()
     try {
-      // 한 번에 한 조회만 진행한다. 이벤트로 폐기된 응답은 보이는 화면에서만 다시 확인한다.
-      while (statusVisible() && !change) {
+      // 연속 이벤트로 응답이 폐기되면 보이는 화면에서 한 번만 다시 확인한다.
+      for (let attempt = 0; attempt < STATUS_ATTEMPTS && statusVisible() && !change; attempt++) {
         const generation = statusGeneration
         const result = await request('getDownloadStatus').catch(() => undefined)
         if (generation === statusGeneration) {
@@ -82,7 +85,8 @@ export function mountDownloads({ request, message }) {
     // 화면을 벗어나거나 권한이 바뀌면 대기하던 응답도 그리지 않는다.
     scanGeneration++
     scanStatus.textContent = ''
-    results.replaceChildren()
+    modelScope.hidden = serializedScope.hidden = true
+    if (results.childElementCount) results.replaceChildren()
     results.hidden = true
   }
 
@@ -151,6 +155,8 @@ export function mountDownloads({ request, message }) {
     const items = state !== 'empty' && Array.isArray(response.items)
       ? response.items.slice(0, 10).filter(item => item && typeof item === 'object') : []
     scanStatus.textContent = message(`downloadScan_${state}`, String(items.length))
+    let hasModel = false
+    let hasSerialized = false
     // 브라우저가 반환한 원본 다운로드 값 대신 검증된 범주만 표시한다.
     for (const { kind, chrome: chromeState, level, partial, signals } of items) {
       const row = document.createElement('li')
@@ -178,14 +184,14 @@ export function mountDownloads({ request, message }) {
         limit.textContent = message('downloadItemPartial')
         row.append(limit)
       }
-      if (kind === 'model' || kind === 'serialized' || kind === 'checkpoint') {
-        const scope = document.createElement('p')
-        scope.className = 'hint'
-        scope.textContent = message('downloadModelScope')
-        row.append(scope)
-      }
+      hasModel ||= kind === 'model'
+      hasSerialized ||= kind === 'serialized' || kind === 'checkpoint'
       results.append(row)
     }
+    if (hasModel && !modelScope.textContent) modelScope.textContent = message('downloadModelScope')
+    if (hasSerialized && !serializedScope.textContent) serializedScope.textContent = message('downloadSerializedScope')
+    modelScope.hidden = !hasModel
+    serializedScope.hidden = !hasSerialized
     results.hidden = !results.childElementCount
   }
 

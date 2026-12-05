@@ -38,12 +38,17 @@ const handlers = {
   getDownloadStatus: () => download.status(),
   setDownloadEnabled: message => download.setEnabled(message.value),
   inspectDownloads: recorded(null, async (_, observe, finish) => {
+    let deliveryStarted = false
     const recordResult = result => {
       const outcome = downloadOutcomes[result.status]
       if (outcome) observe(['download'], outcome)
     }
-    const result = await download.inspect({ beforeDelivery: result => finish(() => recordResult(result)) })
-    recordResult(result)
+    const result = await download.inspect({ beforeDelivery: result => {
+      deliveryStarted = true
+      return finish(() => recordResult(result))
+    } })
+    // 전달 단계 전 검색 실패 등은 여기서 기록한다. 끝난 기록은 다시 구성하지 않는다.
+    if (!deliveryStarted) recordResult(result)
     return result
   }),
   async getDashboardProtection() {

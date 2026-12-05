@@ -307,6 +307,12 @@ test('worker logs confirmed changes only, separates DNR failure, and keeps URL s
   const downloadEntries = (await send('getActivity')).data.entries.filter(entry => entry.type === 'download')
   assert.equal(downloadEntries.length, 1)
   assert.deepEqual(Object.keys(downloadEntries[0]), ['timestamp', 'type', 'outcome'])
+  chrome.downloads.search = async () => { throw Error('synthetic-search-secret') }
+  const downloadFailure = await send('inspectDownloads')
+  assert.deepEqual(downloadFailure, { ok: true, data: { status: 'failed' }, activity: 'saved' })
+  const downloadOutcomes = (await send('getActivity')).data.entries
+    .filter(entry => entry.type === 'download').map(entry => entry.outcome)
+  assert.deepEqual(downloadOutcomes, ['failed', 'success'])
   await send('setActivityEnabled', { value: false })
   assert.equal((await send('getActivity')).data.count, 0)
   assert.equal((await send('getFilteringStatus')).data.state, 'ready')

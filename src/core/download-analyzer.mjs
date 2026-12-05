@@ -21,7 +21,10 @@ function readFilename(value, signals) {
   if (!filename || filename.includes('\0')) return null
   // 폴더 이름을 제외하고 Windows가 제거할 수 있는 끝 점과 공백 뒤의 확장자를 확인한다.
   const start = Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\')) + 1
-  const basename = filename.slice(start).replace(/[. ]+$/, '')
+  // 긴 점 연속 구간이 파일명 중간에 있어도 끝에서 한 번만 탐색한다.
+  let end = filename.length
+  while (end > start && (filename[end - 1] === '.' || filename[end - 1] === ' ')) end--
+  const basename = filename.slice(start, end)
   if (!basename.trim()) return null
   if (INVISIBLE_FILENAME_CONTROL.test(basename)) signals.push('bidiFilename')
 
@@ -77,13 +80,20 @@ function siteOf({ hostname, isIp }) {
   return isIp ? hostname : getDomainBoundary(hostname)?.registrableDomain
 }
 
+const publicIp = endpoint => endpoint?.isIp && !isLocalIp(endpoint.hostname)
+function loopback(endpoint) {
+  if (!endpoint) return false
+  const { hostname, isIp } = endpoint
+  return isIp ? isLoopbackIp(hostname) : hostname === 'localhost' || hostname.endsWith('.localhost')
+}
+
 function inspectOrigins(source, target, signals) {
   if (source?.protocol === 'http:' || target?.protocol === 'http:') signals.push('httpDownload')
   if (source?.protocol === 'https:' && target?.protocol === 'http:') signals.push('downgrade')
-  const endpoints = [source, target].filter(Boolean)
-  if (endpoints.some(({ hostname, isIp }) => isIp && !isLocalIp(hostname))) signals.push('publicIpHost')
-  if (endpoints.some(({ hostname, isIp }) => isIp ? isLoopbackIp(hostname) :
-    hostname === 'localhost' || hostname.endsWith('.localhost'))) signals.push('loopbackHost')
+  // 호스트 신호는 포트나 스킴과 무관하므로 같은 호스트는 한 번만 확인한다.
+  const distinctTarget = target?.hostname === source?.hostname ? null : target
+  if (publicIp(source) || publicIp(distinctTarget)) signals.push('publicIpHost')
+  if (loopback(source) || loopback(distinctTarget)) signals.push('loopbackHost')
   if (!source || !target) return false
   if (source.origin === target.origin) return true
   if (source.hostname === target.hostname) {

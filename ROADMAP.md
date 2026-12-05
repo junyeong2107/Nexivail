@@ -19,7 +19,7 @@
 
 ### 0.5.0 추가 작업
 
-[AI 모델 다운로드 안내와 회귀 검증](docs/AI_MODEL_DOWNLOAD_SECURITY.md)을 먼저 적용했다. 2차 종합 최적화는 이 기능을 도입한 `feat: add lightweight AI model download risk awareness` 커밋에서 시작한다. 기준 해시는 `git log --all --grep='^feat: add lightweight AI model download risk awareness$' --format=%H`로 확인할 수 있다.
+[AI 모델 다운로드 안내와 회귀 검증](docs/AI_MODEL_DOWNLOAD_SECURITY.md)을 먼저 적용했다. 도입 커밋 `1459785`를 기준으로 진행한 [최종 종합 최적화](docs/PRE_RELEASE_OPTIMIZATION_REPORT.md#최종-종합-최적화)는 모델 안내 표시, 다운로드 상태 재조회, 파일명 경계, 활동 기록 처리를 보완한다. [출시 승인 조건](docs/store/pre-release-checklist.md)은 계속 적용된다.
 
 ## 0.1.0 테스트 기록
 

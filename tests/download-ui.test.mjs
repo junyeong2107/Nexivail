@@ -89,6 +89,30 @@ test('Rapid navigation shares a read; invalidation discards its result and check
   assert.equal(element('home-downloads').textContent, 'downloadStatus_offGranted')
 })
 
+test('Continuous invalidation stops after one retry and can recover explicitly', async () => {
+  const replies = []
+  const { controller, element } = fixture(undefined, () => assert.fail('Unexpected operation'),
+    () => new Promise(resolve => replies.push(resolve)))
+  controller.showView('protection')
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assert.equal(replies.length, 1)
+    chrome.storage.onChanged.dispatch({ downloadEnabled: {} }, 'local')
+    replies.shift()({ enabled: true, permission: 'granted' })
+    await tick()
+  }
+  assert.equal(replies.length, 0)
+  assert.equal(element('download-state').textContent, 'downloadStatus_unknown')
+  assert.equal(element('download-inspect').disabled, true)
+  const refresh = controller.refreshStatus()
+  replies.shift()({ enabled: true, permission: 'missing' })
+  await refresh
+  assert.equal(element('download-state').textContent, 'downloadStatus_missing')
+  chrome.permissions.onAdded.dispatch({ permissions: ['downloads'] })
+  replies.shift()({ enabled: true, permission: 'granted' })
+  await tick()
+  assert.equal(element('download-state').textContent, 'downloadStatus_enabled')
+})
+
 test('home reads status only and leaving Protection suppresses late rows', async () => {
   const calls = []
   let settle
@@ -212,26 +236,32 @@ test('download status, Chrome risk and activity labels are translated in both lo
   for (const key of ['downloadScan_empty', 'downloadChrome_content', 'downloadLevel_low',
     'downloadSignal_doubleExtension', 'downloadPermissionRemoveFailed', 'activityType_download',
     'downloadKind_model', 'downloadKind_serialized', 'downloadKind_checkpoint',
-    'downloadSignal_deserialization', 'downloadModelScope']) {
+    'downloadSignal_deserialization', 'downloadModelScope', 'downloadSerializedScope']) {
     assert.ok(en[key]?.message && ko[key]?.message, key)
   }
 })
 
-test('model rows display bounded scope and separate Chrome warning and deserialization caution', async () => {
+test('mixed model results show each scope once and keep per-file risk reasons', async () => {
+  const modelResult = { kind: 'model', chrome: 'safe', level: 'low', signals: [], filename: 'private-name.gguf' }
+  const checkpointResult = { kind: 'checkpoint', chrome: 'content', level: 'moderate', signals: ['deserialization'] }
   const { controller, element } = fixture({ enabled: true, permission: 'granted' }, () => ({
-    status: 'complete', items: [
-      { kind: 'model', chrome: 'safe', level: 'low', signals: [], filename: 'private-name.gguf' },
-      { kind: 'checkpoint', chrome: 'content', level: 'moderate', signals: ['deserialization'] }
-    ]
+    status: 'complete', items: [modelResult, checkpointResult, modelResult, checkpointResult]
   }))
   controller.showView('protection')
   await tick()
   await element('download-inspect').click()
   const [model, checkpoint] = element('download-items').children
   assert.equal(model.children[0].textContent, 'downloadKind_model')
-  assert.equal(model.children.at(-1).textContent, 'downloadModelScope')
+  assert.equal(model.childElementCount, 3)
+  assert.equal(element('download-model-scope').textContent, 'downloadModelScope')
+  assert.equal(element('download-serialized-scope').textContent, 'downloadSerializedScope')
+  assert.equal(element('download-model-scope').hidden, false)
+  assert.equal(element('download-serialized-scope').hidden, false)
   assert.equal(checkpoint.children[0].textContent, 'downloadKind_checkpoint')
   assert.equal(checkpoint.children[1].textContent, 'downloadChrome_content')
   assert.equal(checkpoint.children[3].children[0].textContent, 'downloadSignal_deserialization')
   assert.doesNotMatch(JSON.stringify(model), /private-name/)
+  controller.showView('home')
+  assert.equal(element('download-model-scope').hidden, true)
+  assert.equal(element('download-serialized-scope').hidden, true)
 })

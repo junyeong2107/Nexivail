@@ -48,6 +48,29 @@ test('model extensions before an executable suffix are disguises without a model
   assert.deepEqual(mismatch.signals, ['mimeMismatch'])
 })
 
+test('model MIME and filename boundaries preserve candidate and unknown metadata states', async () => {
+  const { analyzeDownload } = await import(source)
+  for (const filename of ['C:\\files\\Model.Q4_K_M.GgUf. ', '/tmp/v2-00001-of-00002.SAFETENSORS',
+    '.'.repeat(4090) + 'x.gguf']) {
+    const result = analyzeDownload({ ...sample, filename, mime: 'binary/octet-stream' })
+    assert.equal(result.kind, 'model')
+    assert.equal(result.partial, false)
+    assert.deepEqual(result.signals, [])
+  }
+  for (const mime of [undefined, 'application/x-gguf', '!malformed MIME']) {
+    const result = analyzeDownload({ ...sample, filename: 'model.gguf', mime })
+    assert.equal(result.kind, 'model')
+    assert.equal(result.partial, true)
+    assert.equal(result.level, 'unavailable')
+  }
+  for (const filename of ['', '.'.repeat(4097), 'model-without-extension', 'models.gguf.tar']) {
+    assert.notEqual(analyzeDownload({ ...sample, filename }).kind, 'model')
+  }
+  assert.deepEqual(analyzeDownload({ ...sample, filename: 'model.gguf', mime: 'text/plain' }).signals, ['mimeMismatch'])
+  assert.deepEqual(analyzeDownload({ ...sample, filename: 'model.gguf.tar.exe',
+    mime: 'application/x-msdownload' }).signals, ['executable', 'doubleExtension'])
+})
+
 test('download classifications use the final basename extension and bounded disguise indicators', async () => {
   const { analyzeDownload } = await import(source)
   const kinds = {
