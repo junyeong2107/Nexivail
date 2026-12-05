@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Nexivail",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "minimum_chrome_version": "123",
   "permissions": ["activeTab", "storage", "declarativeNetRequest", "scripting"],
+  "optional_permissions": ["downloads"],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none';"
   },

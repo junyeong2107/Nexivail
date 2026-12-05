@@ -33,3 +33,7 @@ Chrome 123.0.6312.122 및 158.0.8127.89에서 배포 구성으로 정확 호스�
 ## Phase 4.1 화면 호환성
 
 Manifest V3와 최소 Chrome 123을 유지했다. 팝업은 386px 너비와 570px 높이 상한으로 설계했으며 내용은 내부 스크롤을 사용한다. 테마는 CSS `color-scheme`, `light-dark()`와 시스템 설정을 이용한다. Chrome은 실제 툴바 팝업을 800×600px까지 허용한다. [Chrome action](https://developer.chrome.com/docs/extensions/reference/api/action#popup) · [Phase 4.1 검증](PHASE_4_1_REPORT.md)
+
+## Phase 4.2 다운로드 API
+
+최소 Chrome 123과 Manifest V3를 유지한다. 다운로드 검사에는 `downloads.search()`의 `limit`, `startedAfter`, `orderBy`를 사용한다. 선택적 권한은 버튼 클릭에서 요청한다. 알려지지 않은 Chrome 위험 코드는 미확인으로 처리한다. [다운로드 API](https://developer.chrome.com/docs/extensions/reference/api/downloads) · [권한 API](https://developer.chrome.com/docs/extensions/reference/api/permissions)

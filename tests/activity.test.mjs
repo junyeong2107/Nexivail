@@ -60,6 +60,21 @@ test('delete and disable/re-enable invalidate in-flight tickets without delayed 
   assert.equal((await store.view()).count, 0)
 })
 
+test('download activity accepts only its operation and outcome codes and keeps the byte ceiling', async () => {
+  const { store, data, now } = fixture()
+  await store.setEnabled(true)
+  const ticket = await store.begin()
+  assert.equal(await store.append(ticket, [{ type: 'download', outcome: 'partial' }]), true)
+  assert.deepEqual(data().entries, [{
+    timestamp: Math.floor(now() / MINUTE) * MINUTE, type: 'download', outcome: 'partial'
+  }])
+  await assert.rejects(store.append(ticket, [
+    { type: 'download', outcome: 'success', kind: 'synthetic-private-type' }
+  ]), TypeError)
+  assert.doesNotMatch(JSON.stringify(data()), /synthetic-private-type/)
+  assert.equal(ACTIVITY_MAX_JSON_BYTES, 16093)
+})
+
 test('serialized commits enforce size, count, expiry and future timestamp limits', async () => {
   const { store, data, advance } = fixture()
   await store.setEnabled(true)
@@ -226,6 +241,13 @@ test('worker logs confirmed changes only, separates DNR failure, and keeps URL s
       }
     } },
     tabs: { query: async () => [{ url: 'https://secret.example.test/?synthetic-secret' }] },
+    permissions: { contains: async () => true },
+    downloads: { search: async () => [{
+      incognito: false, startTime: new Date(Date.now() - 1000).toISOString(),
+      filename: 'synthetic-secret.txt', mime: 'text/plain',
+      url: 'https://example.test/synthetic-secret', finalUrl: 'https://example.test/synthetic-secret',
+      danger: 'safe', state: 'complete'
+    }] },
     declarativeNetRequest: {
       getDynamicRules: async () => [],
       getEnabledRulesets: async () => [...enabled],
@@ -277,6 +299,14 @@ test('worker logs confirmed changes only, separates DNR failure, and keeps URL s
   assert.deepEqual(entries.map(({ type, outcome }) => [type, outcome]),
     [['blockList', 'saved'], ['exceptionList', 'saved'], ['trackers', 'failed']])
   assert.doesNotMatch(JSON.stringify(data[ACTIVITY_KEY]), /example|secret|url|host/i)
+  await send('setDownloadEnabled', { value: true })
+  const downloads = await send('inspectDownloads')
+  assert.equal(downloads.activity, 'saved')
+  assert.equal(downloads.data.status, 'complete')
+  assert.doesNotMatch(JSON.stringify(downloads), /example|secret|[.]txt/)
+  const downloadEntries = (await send('getActivity')).data.entries.filter(entry => entry.type === 'download')
+  assert.equal(downloadEntries.length, 1)
+  assert.deepEqual(Object.keys(downloadEntries[0]), ['timestamp', 'type', 'outcome'])
   await send('setActivityEnabled', { value: false })
   assert.equal((await send('getActivity')).data.count, 0)
   assert.equal((await send('getFilteringStatus')).data.state, 'ready')

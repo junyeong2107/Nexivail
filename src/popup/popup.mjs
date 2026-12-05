@@ -1,4 +1,5 @@
 import { FILTER_RULESETS } from '../rules/filtering-policy.mjs'
+import { mountDownloads } from '../ui/downloads.mjs'
 import { mountTheme } from '../ui/theme.mjs'
 import { mountEditors } from '../ui/editors.mjs'
 
@@ -55,6 +56,7 @@ let view = 'home'
 let busy = false
 let protectionPending = false
 let activityNeedsRefresh = true
+const downloads = mountDownloads({ request, message })
 const editors = mountEditors({
   request,
   onFilteringSaved: renderFiltering,
@@ -318,6 +320,7 @@ ui.refresh.addEventListener('click', () => {
   privacyState.textContent = message('privacy_idle')
   privacyFindings.replaceChildren()
   privacyFindings.hidden = true
+  void downloads.refreshStatus()
 })
 
 privacyButton.addEventListener('click', async () => {
@@ -428,6 +431,7 @@ const scrollContainer = document.querySelector('main')
 function showView(next) {
   if (view === next) return
   view = next
+  downloads.showView(next)
   // 화면은 한 번 구성하고 선택한 패널만 표시한다.
   for (const button of viewButtons) {
     const current = button.dataset.viewButton
@@ -452,5 +456,6 @@ for (const element of document.querySelectorAll('[data-i18n-aria]')) {
   element.setAttribute('aria-label', message(element.dataset.i18nAria))
 }
 document.querySelector('#version').textContent = message('displayVersion', chrome.runtime.getManifest().version)
+downloads.showView(view)
 void mountTheme()
 void refresh()

@@ -150,6 +150,7 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   let startupListener
   let ruleReads = 0
   let writes = 0
+  let downloadSearches = 0
   const blockedDomains = ['blocked.example.test']
   const chromeMock = {
     runtime: {
@@ -175,7 +176,9 @@ test('worker only accepts expected popup messages and keeps browser errors priva
       },
       onChanged: { addListener(callback) { storageListener = callback } }
     },
-    tabs: { async query() { return [{ url: 'https://example.test/' }] } }
+    tabs: { async query() { return [{ url: 'https://example.test/' }] } },
+    permissions: { async contains() { return true } },
+    downloads: { async search() { downloadSearches++; return [] } }
   }
   t.mock.method(chromeMock.runtime.onMessage, 'addListener')
   const previous = globalThis.chrome
@@ -226,7 +229,8 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   assert.equal(compact.data.filtering.state, 'ready')
   assert.equal(ruleReads, 1)
   const optionsSender = { id, url: `chrome-extension://${id}/options/index.html` }
-  for (const type of ['inspect', 'inspectPrivacy', 'getActivity', 'setHostSignals', 'getDashboardProtection']) {
+  for (const type of ['inspect', 'inspectPrivacy', 'getActivity', 'setHostSignals', 'getDashboardProtection',
+    'getDownloadStatus', 'inspectDownloads', 'setDownloadEnabled']) {
     assert.equal(listener({ type }, optionsSender, unexpectedResponse), undefined)
   }
   assert.equal(listener({ type: 'setDomainLists', value: {} }, optionsSender, unexpectedResponse), undefined)
@@ -237,6 +241,14 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   assert.deepEqual(editor.data.domainLists.blockedDomains, blockedDomains)
   assert.deepEqual(editor.data.filtering.requested.exceptions, [])
   assert.doesNotMatch(JSON.stringify(editor), /hostname|risks?|verifiedLists/)
+  assert.equal(listener({ type: 'inspectDownloads', item: {} }, sender, unexpectedResponse), undefined)
+  const download = await new Promise(resolve =>
+    assert.equal(listener({ type: 'inspectDownloads' }, sender, resolve), true))
+  assert.deepEqual(download, { ok: true, data: { status: 'disabled' } })
+  const incognito = await new Promise(resolve =>
+    listener({ type: 'inspectDownloads' }, { ...sender, tab: { incognito: true } }, resolve))
+  assert.deepEqual(incognito, { ok: true, data: { status: 'excluded' } })
+  assert.equal(downloadSearches, 0)
   storageListener({ domainLists: {} }, 'sync')
   storageListener({ showHostSignals: {} }, 'local')
   assert.strictEqual((await inspect({})).data.domainLists, first.data.domainLists)

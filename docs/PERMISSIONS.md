@@ -24,3 +24,7 @@
 ## Phase 4.1 페이지별 메시지
 
 Manifest 권한과 CSP는 0.3.5 구성을 유지했다. Worker는 확장 ID 및 정확한 내부 페이지 URL을 확인한다. 설정 페이지는 목록 조회 및 두 양식의 저장만 요청할 수 있다. 개인정보 검사, 활성 탭 URL 검사, 활동 기록 관리는 팝업에서 시작한다. 테마는 `storage.local`의 별도 키에 저장한다.
+
+## Phase 4.2 선택적 다운로드 권한
+
+`downloads`는 `optional_permissions`에 등록된다. 사용자가 보호 화면에서 활성화를 누를 때 팝업이 직접 권한을 요청한다. 승인과 기능 활성화는 별개로 확인한다. 기능을 끄면 설정을 먼저 끄고 권한 제거를 요청한다. 제거 실패 시 검사 기능은 꺼진 상태로 유지되며 현재 권한을 표시한다. 검사 버튼을 누를 때에만 최근 기록을 조회하고 전체 경로·URL·다운로드 ID·MIME 원문은 UI나 Storage에 전달하지 않는다. [권한 선언](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions) · [사용자 개인정보](https://developer.chrome.com/docs/extensions/develop/security-privacy/user-privacy)

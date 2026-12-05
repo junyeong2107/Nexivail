@@ -1,5 +1,6 @@
 import { inspectActiveTab } from './inspection.mjs'
 import { createPrivacyInspection } from './privacy-inspection.mjs'
+import { createDownloadInspection, DOWNLOAD_ENABLED_KEY } from './download-inspection.mjs'
 import { createRuleManager } from './rule-manager.mjs'
 import { createFilteringManager } from './filtering-manager.mjs'
 import { createActivityRecorder, domainListChanges, filteringChanges, filteringOutcome, privacyOutcome, protectionOutcome } from './activity-manager.mjs'
@@ -10,6 +11,9 @@ const settings = createSettingsStore(chrome.storage.local)
 const protection = createRuleManager(chrome.declarativeNetRequest, settings)
 const filtering = createFilteringManager(chrome.declarativeNetRequest, settings)
 const inspectPrivacy = createPrivacyInspection(chrome.tabs, chrome.scripting)
+const download = createDownloadInspection({
+  storage: chrome.storage.local, permissions: chrome.permissions, getDownloads: () => chrome.downloads
+})
 const activity = createActivityStore(chrome.storage.local)
 const record = createActivityRecorder(activity)
 const recorded = (failureType, operation) => (message, notify) =>
@@ -26,7 +30,22 @@ function activityMessage(message, withValue = false) {
 const popupUrl = chrome.runtime.getURL('popup/index.html')
 const optionsUrl = chrome.runtime.getURL('options/index.html')
 const optionsMessages = new Set(['getEditorSettings', 'setDomainLists', 'setFilteringSettings'])
+const downloadMessages = new Set(['getDownloadStatus', 'setDownloadEnabled', 'inspectDownloads'])
+const downloadOutcome = state => ({
+  complete: 'success', empty: 'success', partial: 'partial', failed: 'failed'
+})[state]
 const handlers = {
+  getDownloadStatus: () => download.status(),
+  setDownloadEnabled: message => download.setEnabled(message.value),
+  inspectDownloads: recorded(null, async (_, observe, finish) => {
+    const recordResult = result => {
+      const outcome = downloadOutcome(result.status)
+      if (outcome) observe(['download'], outcome)
+    }
+    const result = await download.inspect({ beforeDelivery: result => finish(() => recordResult(result)) })
+    recordResult(result)
+    return result
+  }),
   async getDashboardProtection() {
     const { protectionIntent, filteringIntent } = await settings.getSettings({
       includeProtectionIntent: true, includeFilteringIntent: true
@@ -100,11 +119,15 @@ const handlers = {
 // Worker가 중지 후 다시 시작되어도 이벤트를 받을 수 있도록 최상위에서 등록한다.
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== 'local') return
+  if (Object.hasOwn(changes, DOWNLOAD_ENABLED_KEY)) download.invalidate()
   const listsChanged = Object.hasOwn(changes, 'domainLists')
   if (listsChanged) settings.invalidateDomainLists()
   if (listsChanged || Object.hasOwn(changes, PROTECTION_ENABLED_KEY) ||
       Object.hasOwn(changes, PROTECTION_AWAITING_LISTS_KEY)) void protection.settingsChanged()
   if (Object.hasOwn(changes, FILTERING_SETTINGS_KEY)) void filtering.settingsChanged()
+})
+chrome.permissions?.onRemoved?.addListener(({ permissions }) => {
+  if (permissions?.includes('downloads')) download.invalidate()
 })
 function initialize(refreshFiltering = false) {
   void protection.initialize()
@@ -126,6 +149,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       : !message.value || !message.expected || typeof message.value !== 'object' ||
         typeof message.expected !== 'object' || Array.isArray(message.value) || Array.isArray(message.expected)) return
   } else if (sender.url !== popupUrl || type === 'getEditorSettings') return
+  if (downloadMessages.has(type)) {
+    const writes = type === 'setDownloadEnabled'
+    if (Object.keys(message).length !== (writes ? 2 : 1) ||
+        (writes && typeof message.value !== 'boolean')) return
+    if (sender.tab?.incognito || chrome.extension?.inIncognitoContext) {
+      sendResponse({ ok: true, data: type === 'inspectDownloads'
+        ? { status: 'excluded' } : { enabled: false, permission: 'missing' } })
+      return
+    }
+  }
   // 동기 예외와 비동기 실패를 같은 응답 형식으로 처리한다.
   let activityStatus
   const operation = Promise.resolve().then(() => handlers[type](message, status => { activityStatus = status }))

@@ -53,6 +53,7 @@
         <dl class="status-rows">
           <div><dt data-i18n="protectionTitle"></dt><dd id="home-domain"></dd></div>
           <div><dt data-i18n="filteringTitle"></dt><dd id="home-filtering"></dd></div>
+          <div><dt data-i18n="downloadTitle"></dt><dd id="home-downloads"></dd></div>
         </dl>
       </section></div>
       <div id="view-protection" class="view" hidden><section aria-labelledby="protection-title">
@@ -92,6 +93,20 @@
         <button id="filtering-options" type="button" data-i18n="openOptions" hidden></button>
         <p id="filtering-error" role="alert" hidden></p>
       </section>
+      <section aria-labelledby="download-title">
+        <h2 id="download-title" data-i18n="downloadTitle"></h2>
+        <p id="download-state" role="status"></p>
+        <p class="hint" id="download-scope" data-i18n="downloadScope"></p>
+        <div class="download-actions">
+          <button id="download-enable" type="button" aria-describedby="download-scope" data-i18n="downloadEnable" hidden></button>
+          <button id="download-disable" type="button" data-i18n="downloadDisable" hidden></button>
+          <button id="download-retry" type="button" data-i18n="downloadRetry" hidden></button>
+          <button id="download-inspect" type="button" data-i18n="downloadInspect" hidden></button>
+        </div>
+        <p id="download-error" role="alert" hidden></p>
+        <p id="download-scan-state" role="status"></p>
+        <ol id="download-items" hidden></ol>
+      </section>
       <section aria-labelledby="privacy-title">
         <h2 id="privacy-title" data-i18n="privacyTitle"></h2>
         <button id="privacy-inspect" type="button" data-i18n="privacyInspect"></button>
@@ -127,6 +142,7 @@
           <h2 data-i18n="privacyTitle"></h2>
           <p class="hint" data-i18n="localDataPolicy"></p>
           <p class="hint" data-i18n="activityPolicy"></p>
+          <p class="hint" id="download-policy" data-i18n="downloadPolicy"></p>
           <p id="version" class="hint"></p>
         </section>
       </div>

@@ -81,5 +81,14 @@ fieldset button { justify-self: start; }
 .status-rows dd { margin: 0; color: var(--muted); }
 #filtering-retry, #filtering-error, #activity-confirm { margin-top: 8px; }
 #activity-list { max-height: 190px; overflow-y: auto; }
+.download-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+#download-scan-state:empty, .download-actions:not(:has(> :not([hidden]))) { display: none; }
+#download-items { margin: 8px 0 0; padding-inline-start: 23px; }
+#download-items > li { padding: 7px 0; border-top: 1px solid var(--line); }
+#download-items p { margin: 3px 0 0; }
+#download-items ul { margin-bottom: 0; }
+.download-risk { font-weight: 650; }
+#download-items [data-level=high] .download-risk { color: var(--high); }
+#download-items [data-level=moderate] .download-risk { color: var(--warning); }
 #theme-status:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

@@ -3,7 +3,7 @@ const MAX_BYTES = 32 * 1024
 const MINUTE = 60_000
 const RETENTION = 7 * 24 * 60 * MINUTE
 const TYPES = new Set(['domainOn', 'domainOff', 'blockList', 'exceptionList', 'ads', 'trackers', 'siteExceptions',
-  'privacy', 'domainRefresh', 'filteringRefresh', 'domainListsSave', 'filteringSave'])
+  'privacy', 'download', 'domainRefresh', 'filteringRefresh', 'domainListsSave', 'filteringSave'])
 const OUTCOMES = new Set(['success', 'failed', 'partial', 'pending', 'unverified', 'saved'])
 const STATE_KEYS = ['version', 'enabled', 'generation', 'entries']
 const ENTRY_KEYS = ['timestamp', 'type', 'outcome']

@@ -1,0 +1,119 @@
+import { getDomainBoundary } from './domain-boundary.mjs'
+import { isLocalIp, isLoopbackIp, normalizeWebUrl } from './domain-validator.mjs'
+import {
+  ACTIVE_DOWNLOAD_KINDS, CHROME_DOWNLOAD_DANGER, DOCUMENT_FORMATS,
+  FORMATS_BY_EXTENSION, FORMATS_BY_MIME, KINDS_BY_EXTENSION, ZIP_CONTAINER_EXTENSIONS
+} from '../rules/download-policy.mjs'
+
+const MAX_FILENAME_LENGTH = 4096
+const MAX_URL_LENGTH = 8192
+const MAX_MIME_LENGTH = 256
+const INVISIBLE_FILENAME_CONTROL = /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/u
+const MIME_TYPE = /^[!#$%&'*+.^_`|~\w-]+\/[!#$%&'*+.^_`|~\w-]+$/
+
+function checkedString(value, limit) {
+  return typeof value === 'string' && value.length > 0 && value.length <= limit ? value : null
+}
+
+function readFilename(value, signals) {
+  const filename = checkedString(value, MAX_FILENAME_LENGTH)
+  if (!filename || filename.includes('\0')) return null
+  // 폴더 이름을 제외하고 Windows가 제거할 수 있는 끝 점과 공백 뒤의 확장자를 확인한다.
+  const start = Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\')) + 1
+  const basename = filename.slice(start).replace(/[. ]+$/, '')
+  if (!basename.trim()) return null
+  if (INVISIBLE_FILENAME_CONTROL.test(basename)) signals.push('bidiFilename')
+
+  const lastDot = basename.lastIndexOf('.')
+  const extension = lastDot < 0 ? '' : basename.slice(lastDot + 1).toLowerCase()
+  const format = FORMATS_BY_EXTENSION.get(extension)
+  const kind = KINDS_BY_EXTENSION.get(extension) ??
+    (DOCUMENT_FORMATS.has(format) ? 'document' : 'other')
+
+  if (ACTIVE_DOWNLOAD_KINDS.has(kind)) {
+    signals.push(kind)
+    const precedingDot = basename.lastIndexOf('.', lastDot - 1)
+    if (lastDot > 0 && precedingDot >= 0) {
+      const precedingExtension = basename.slice(precedingDot + 1, lastDot).toLowerCase()
+      if (FORMATS_BY_EXTENSION.has(precedingExtension) || KINDS_BY_EXTENSION.get(precedingExtension) === 'archive') {
+        signals.push('doubleExtension')
+      }
+    }
+  }
+  return { extension, format, kind }
+}
+
+function readMime(value) {
+  const mime = checkedString(value, MAX_MIME_LENGTH)
+  if (!mime) return null
+  const type = mime.split(';', 1)[0].trim().toLowerCase()
+  if (!MIME_TYPE.test(type)) return null
+  if (type === 'application/octet-stream' || type === 'binary/octet-stream') return { type }
+  const format = FORMATS_BY_MIME.get(type)
+  return format ? { type, format } : null
+}
+
+function contradictsMime(file, mime) {
+  if (!file || !mime?.format) return false
+  const { type, format } = mime
+  if (type === 'text/plain' && ['script', 'shortcut'].includes(file.kind)) return false
+  if (format === 'archive' && (type === 'application/zip' || type === 'application/x-zip-compressed') &&
+      ZIP_CONTAINER_EXTENSIONS.has(file.extension)) return false
+  const expected = file.format ?? (file.kind === 'other' ? null : file.kind)
+  return Boolean(expected && expected !== format)
+}
+
+function readUrl(value) {
+  const parsed = normalizeWebUrl(checkedString(value, MAX_URL_LENGTH))
+  if (parsed.status !== 'ok') return null
+  const { url, hostname, isIp } = parsed
+  return { origin: url.origin, protocol: url.protocol, hostname, isIp }
+}
+
+function siteOf({ hostname, isIp }) {
+  return isIp ? hostname : getDomainBoundary(hostname)?.registrableDomain
+}
+
+function inspectOrigins(source, target, signals) {
+  if (source?.protocol === 'http:' || target?.protocol === 'http:') signals.push('httpDownload')
+  if (source?.protocol === 'https:' && target?.protocol === 'http:') signals.push('downgrade')
+  const endpoints = [source, target].filter(Boolean)
+  if (endpoints.some(({ hostname, isIp }) => isIp && !isLocalIp(hostname))) signals.push('publicIpHost')
+  if (endpoints.some(({ hostname, isIp }) => isIp ? isLoopbackIp(hostname) :
+    hostname === 'localhost' || hostname.endsWith('.localhost'))) signals.push('loopbackHost')
+  if (!source || !target) return false
+  if (source.origin === target.origin) return true
+
+  // 등록 경계가 확인된 경우에만 사이트 간 이동으로 표시한다.
+  const sourceSite = siteOf(source)
+  const targetSite = siteOf(target)
+  if (sourceSite && targetSite && sourceSite !== targetSite) signals.push('crossSiteRedirect')
+  else signals.push('originChanged')
+  return source.hostname === target.hostname || Boolean(sourceSite && targetSite)
+}
+
+function riskLevel(kind, partial, signals) {
+  const active = ACTIVE_DOWNLOAD_KINDS.has(kind)
+  if (signals.includes('doubleExtension') || signals.includes('bidiFilename') ||
+      (active && (signals.includes('mimeMismatch') || signals.includes('downgrade')))) return 'high'
+  if (active || signals.some(signal =>
+    ['mimeMismatch', 'httpDownload', 'downgrade', 'publicIpHost'].includes(signal))) return 'moderate'
+  return partial ? 'unavailable' : 'low'
+}
+
+export function analyzeDownload(item) {
+  // 원시 메타데이터는 지역 변수에만 사용하고 정해진 코드만 반환한다.
+  const signals = []
+  const file = readFilename(item?.filename, signals)
+  const kind = file?.kind ?? 'unknown'
+  const mime = readMime(item?.mime)
+  if (contradictsMime(file, mime)) signals.push('mimeMismatch')
+  const source = readUrl(item?.url)
+  const target = readUrl(item?.finalUrl)
+  const originsChecked = inspectOrigins(source, target, signals)
+  const chrome = CHROME_DOWNLOAD_DANGER.get(checkedString(item?.danger, 48)) ?? 'unknown'
+  // Chrome 경고와 파일 메타데이터에 기반한 의심 신호는 독립적으로 표시한다.
+  const localPartial = !file || !mime || !originsChecked || item?.state !== 'complete'
+  const partial = localPartial || chrome === 'unknown' || chrome === 'pending'
+  return { kind, chrome, level: riskLevel(kind, localPartial, signals), partial, signals }
+}
