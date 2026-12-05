@@ -29,3 +29,7 @@ Phase 3.2에서는 배포 호스트명을 루프백으로 매핑해 HTTP·HTTPS 
 ## Phase 3.5 호환성 재검증
 
 Chrome 123.0.6312.122 및 158.0.8127.89에서 배포 구성으로 정확 호스트 보호, 정적 필터, Worker 자연 종료 및 재시작을 시험했다. 최소 Chrome은 123이다. 실제 툴바 클릭을 통한 `activeTab` 부여는 수동 검증 항목이다. 루프백 호스트 접근을 허용한 별도 시험본을 사용한 결과는 종합 보고서에서 확인할 수 있다. [브라우저별 시험 범위](PHASE_3_5_REPORT.md)
+
+## Phase 4.1 화면 호환성
+
+Manifest V3와 최소 Chrome 123을 유지했다. 팝업은 386px 너비와 570px 높이 상한으로 설계했으며 내용은 내부 스크롤을 사용한다. 테마는 CSS `color-scheme`, `light-dark()`와 시스템 설정을 이용한다. Chrome은 실제 툴바 팝업을 800×600px까지 허용한다. [Chrome action](https://developer.chrome.com/docs/extensions/reference/api/action#popup) · [Phase 4.1 검증](PHASE_4_1_REPORT.md)

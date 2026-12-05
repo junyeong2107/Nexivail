@@ -24,7 +24,24 @@ function activityMessage(message, withValue = false) {
 }
 
 const popupUrl = chrome.runtime.getURL('popup/index.html')
+const optionsUrl = chrome.runtime.getURL('options/index.html')
+const optionsMessages = new Set(['getEditorSettings', 'setDomainLists', 'setFilteringSettings'])
 const handlers = {
+  async getDashboardProtection() {
+    const { protectionIntent, filteringIntent } = await settings.getSettings({
+      includeProtectionIntent: true, includeFilteringIntent: true
+    })
+    await filtering.initialize()
+    return {
+      protection: await protection.getStatusForInspection(protectionIntent),
+      filtering: filtering.statusForInspection(filteringIntent, true)
+    }
+  },
+  async getEditorSettings() {
+    const { domainLists, filteringIntent } = await settings.getSettings({ includeFilteringIntent: true })
+    await filtering.initialize()
+    return { domainLists, filtering: filtering.statusForInspection(filteringIntent, true) }
+  },
   inspect: message => inspectActiveTab(chrome.tabs, settings, {
     includeDomainLists: message.includeDomainLists !== false,
     resolveProtection: protection.getStatusForInspection,
@@ -98,10 +115,17 @@ chrome.runtime.onInstalled.addListener(() => initialize(true))
 chrome.runtime.onStartup.addListener(() => initialize())
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (sender?.id !== chrome.runtime.id || sender.url !== popupUrl) return
+  if (sender?.id !== chrome.runtime.id) return
   // 배열이나 객체가 문자열로 강제 변환되어 핸들러 이름과 일치하지 않도록 한다.
   const type = message?.type
   if (typeof type !== 'string' || !Object.hasOwn(handlers, type)) return
+  // 설정 페이지는 목록 편집에 필요한 작업만 허용한다.
+  if (sender.url === optionsUrl) {
+    if (!optionsMessages.has(type)) return
+    if (type === 'getEditorSettings' ? Object.keys(message).length !== 1
+      : !message.value || !message.expected || typeof message.value !== 'object' ||
+        typeof message.expected !== 'object' || Array.isArray(message.value) || Array.isArray(message.expected)) return
+  } else if (sender.url !== popupUrl || type === 'getEditorSettings') return
   // 동기 예외와 비동기 실패를 같은 응답 형식으로 처리한다.
   let activityStatus
   const operation = Promise.resolve().then(() => handlers[type](message, status => { activityStatus = status }))

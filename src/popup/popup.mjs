@@ -1,5 +1,6 @@
-import { MAX_DOMAIN_LIST_LENGTH, MAX_LIST_ENTRIES } from '../core/domain-validator.mjs'
-import { FILTER_EXCEPTION_LIMIT, FILTER_RULESETS } from '../rules/filtering-policy.mjs'
+import { FILTER_RULESETS } from '../rules/filtering-policy.mjs'
+import { mountTheme } from '../ui/theme.mjs'
+import { mountEditors } from '../ui/editors.mjs'
 
 const message = (key, substitutions) => chrome.i18n.getMessage(key, substitutions)
 const ui = {
@@ -18,18 +19,11 @@ const ui = {
   protectionData: document.querySelector('#protection-data'),
   protectionRetry: document.querySelector('#protection-retry'),
   protectionError: document.querySelector('#protection-error'),
-  filteringForm: document.querySelector('#filtering-form'),
-  filteringFields: document.querySelector('#filtering-fields'),
   filteringState: document.querySelector('#filtering-state'),
   filteringActive: document.querySelector('#filtering-active'),
   filteringExceptionsState: document.querySelector('#filtering-exceptions-state'),
   filteringVersion: document.querySelector('#filtering-version'),
   filteringRetry: document.querySelector('#filtering-retry'),
-  filteringReload: document.querySelector('#filtering-reload'),
-  filteringSites: document.querySelector('#filtering-sites'),
-  filteringError: document.querySelector('#filtering-error'),
-  adFilter: document.querySelector('#ad-filter'),
-  trackerFilter: document.querySelector('#tracker-filter'),
   risk: document.querySelector('#risk'),
   riskLevel: document.querySelector('#risk-level'),
   riskScore: document.querySelector('#risk-score'),
@@ -38,19 +32,9 @@ const ui = {
   listMatch: document.querySelector('#list-match'),
   evidence: document.querySelector('#risk-evidence'),
   uncheckedItems: document.querySelector('#unchecked-items'),
-  domainLists: document.querySelector('#domain-lists'),
-  domainListIssues: document.querySelector('#domain-list-issues'),
-  domainFields: document.querySelector('#domain-fields'),
-  domainReload: document.querySelector('#domain-reload'),
-  blockedDomains: document.querySelector('#blocked-domains'),
-  exceptionDomains: document.querySelector('#exception-domains'),
-  domainListsStatus: document.querySelector('#domain-lists-status')
 }
 
 document.documentElement.lang = message('@@ui_locale').replaceAll('_', '-')
-ui.blockedDomains.maxLength = MAX_DOMAIN_LIST_LENGTH
-ui.exceptionDomains.maxLength = MAX_DOMAIN_LIST_LENGTH
-ui.filteringSites.maxLength = MAX_DOMAIN_LIST_LENGTH / MAX_LIST_ENTRIES * FILTER_EXCEPTION_LIMIT
 for (const element of document.querySelectorAll('[data-i18n]')) {
   element.textContent = message(element.dataset.i18n)
 }
@@ -66,51 +50,60 @@ const signalMessages = {
   userInfo: 'signalUserInfo'
 }
 let savedHostSignals
-let domainBaseline
 let protectionLoaded = false
-let filteringBaseline
-const readFilteringForm = () => ({
-  adBlockingEnabled: ui.adFilter.checked,
-  trackerBlockingEnabled: ui.trackerFilter.checked,
-  exceptions: ui.filteringSites.value
+let view = 'home'
+let busy = false
+let protectionPending = false
+let activityNeedsRefresh = true
+const editors = mountEditors({
+  request,
+  onFilteringSaved: renderFiltering,
+  onReload: () => loadFiltering(true)
 })
-const readDomainForm = () => ({
-  blockedDomains: ui.blockedDomains.value,
-  exceptionDomains: ui.exceptionDomains.value
-})
-
-function filteringEdited() {
-  const draft = readFilteringForm()
-  return filteringBaseline && (draft.adBlockingEnabled !== filteringBaseline.adBlockingEnabled ||
-    draft.trackerBlockingEnabled !== filteringBaseline.trackerBlockingEnabled ||
-    draft.exceptions !== filteringBaseline.exceptions.join('\n'))
-}
-
-function domainsEdited() {
-  const draft = readDomainForm()
-  return domainBaseline && (draft.blockedDomains !== domainBaseline.blockedDomains.join('\n') ||
-    draft.exceptionDomains !== domainBaseline.exceptionDomains.join('\n'))
-}
 
 async function request(type, payload = {}) {
   const response = await chrome.runtime.sendMessage({ type, ...payload })
   if (response?.activity === 'failed') activityWarning.hidden = false
-  if (response?.activity === 'saved' && activityPanel.open) void refreshActivity()
+  if (response?.activity === 'saved') {
+    activityNeedsRefresh = true
+    if (view === 'activity' && activityPanel.open) void refreshActivity()
+  }
   if (!response?.ok) throw new Error('Nexivail request failed')
   return response.data
 }
 
-function setBusy(busy) {
+function setBusy(working) {
+  busy = working
   ui.refresh.disabled = busy
   ui.hostSignals.disabled = busy || savedHostSignals === undefined
-  ui.domainFields.disabled = busy || !domainBaseline
   ui.protectionEnabled.disabled = busy || !protectionLoaded
   ui.protectionRetry.disabled = busy
-  ui.filteringFields.disabled = busy || !filteringBaseline
+  editors.setBusy(busy)
   ui.filteringRetry.disabled = busy
+  if (!busy && protectionPending && view === 'protection') void loadProtectionView()
 }
 
-function renderFiltering({ state, enabled, dataVersion, requested, exceptionsApplied }, replaceDraft = false) {
+async function loadProtectionView() {
+  protectionPending = busy
+  if (busy) return
+  setBusy(true)
+  ui.protectionState.textContent = message('protection_updating')
+  ui.filteringState.textContent = message('filtering_updating')
+  try {
+    const { protection, filtering } = await request('getDashboardProtection')
+    renderProtection(protection)
+    renderFiltering(filtering)
+  } catch {
+    renderProtection({ state: 'unverified', desiredEnabled: null, ruleCount: null })
+    renderFiltering({ state: 'failed', enabled: null })
+    protectionLoaded = false
+  } finally {
+    setBusy(false)
+  }
+}
+
+function renderFiltering(status, replaceDraft = false) {
+  const { state, enabled, dataVersion, exceptionsApplied } = status
   ui.filteringState.textContent = message(`filtering_${state}`)
   ui.filteringExceptionsState.textContent = message(exceptionsApplied === true
     ? 'filteringExceptionsVerified' : 'filteringExceptionsUnverified')
@@ -123,35 +116,23 @@ function renderFiltering({ state, enabled, dataVersion, requested, exceptionsApp
   ui.filteringVersion.hidden = !dataVersion
   if (dataVersion) ui.filteringVersion.textContent = message('filteringVersion', dataVersion)
   ui.filteringRetry.hidden = state === 'ready'
+  document.querySelector('#filtering-options').hidden = status.requested?.valid !== false
 
-  // 다시 확인하거나 오류가 발생해도 입력 중인 사이트 목록을 덮어쓰지 않는다.
-  if (requested?.exceptions && (replaceDraft || !filteringEdited())) {
-    ui.adFilter.checked = requested.adBlockingEnabled
-    ui.trackerFilter.checked = requested.trackerBlockingEnabled
-    ui.filteringSites.value = requested.exceptions.join('\n')
-    filteringBaseline = requested
-    ui.filteringReload.hidden = true
-    ui.filteringError.hidden = true
-  }
+  document.querySelector('#home-filtering').textContent = [
+    ui.filteringState.textContent, enabled ? ui.filteringActive.textContent : ''
+  ].filter(Boolean).join(' · ')
+  editors.renderFiltering(status, replaceDraft)
 }
 
-async function checkFiltering(type = 'getFilteringStatus', payload = {}, replaceDraft = false) {
+async function loadFiltering(replace = false, type = 'getFilteringStatus') {
+  if (busy) return
+  setBusy(true)
   try {
-    const status = await request(type, payload)
-    if (status.conflict) {
-      ui.filteringReload.hidden = false
-      ui.filteringError.hidden = false
-      ui.filteringError.textContent = message('settingsEditConflict')
-      return
-    }
-    renderFiltering(status, replaceDraft || type === 'setFilteringSettings')
+    renderFiltering(await request(type, { includeExceptions: true }), replace)
   } catch {
-    if (type === 'setFilteringSettings') {
-      ui.filteringError.hidden = false
-      ui.filteringError.textContent = message('filteringSaveError')
-    } else {
-      renderFiltering({ state: 'failed', enabled: null }, false)
-    }
+    renderFiltering({ state: 'failed', enabled: null })
+  } finally {
+    setBusy(false)
   }
 }
 
@@ -170,6 +151,7 @@ function renderProtection(protection) {
   ui.protectionData.hidden = knownRiskAvailable === undefined
   ui.protectionData.textContent = message(knownRiskAvailable ? 'protectionDataAvailable' : 'protectionDataUnavailable')
   ui.protectionRetry.hidden = enabled || state === 'disabled'
+  document.querySelector('#home-domain').textContent = ui.protectionState.textContent
 }
 
 function clearResult(status) {
@@ -185,7 +167,9 @@ function clearResult(status) {
 }
 
 function renderRisk(risk) {
-  ui.riskLevel.textContent = message(`level_${risk.level}`)
+  ui.risk.dataset.level = risk.level
+  const mark = { none: '○', low: '◇', caution: '△', high: '!' }[risk.level] ?? '–'
+  ui.riskLevel.textContent = mark + ' ' + message(`level_${risk.level}`)
   ui.riskScore.textContent = message('riskScore', String(risk.score))
   ui.registeredDomain.hidden = !risk.registrableDomain
   ui.registeredDomain.textContent = risk.registrableDomain ? message('registeredDomain', risk.registrableDomain) : ''
@@ -204,6 +188,9 @@ function renderRisk(risk) {
     ui.evidence.append(entry)
   }
   ui.evidence.hidden = risk.evidence.length === 0
+  const leading = document.querySelector('#risk-leading')
+  leading.textContent = ui.evidence.firstElementChild?.textContent ?? ''
+  leading.hidden = !leading.textContent
   ui.uncheckedItems.replaceChildren()
   // 위험 목록의 미설정 또는 부분 검사 상태는 전용 결과 문구에서 이미 표시한다.
   for (const item of risk.notChecked.filter(item => item !== 'knownRiskDomains')) {
@@ -212,27 +199,9 @@ function renderRisk(risk) {
     ui.uncheckedItems.append(entry)
   }
   ui.uncheckedItems.hidden = ui.uncheckedItems.childElementCount === 0
+  document.querySelector('#risk-partial').hidden = ui.uncheckedItems.hidden
   ui.risk.hidden = false
   ui.unavailableLevel.hidden = true
-}
-
-function fillDomainLists(domainLists) {
-  ui.blockedDomains.value = domainLists.blockedDomains.join('\n')
-  ui.exceptionDomains.value = domainLists.exceptionDomains.join('\n')
-  domainBaseline = domainLists
-  if (!ui.domainReload.hidden) ui.domainListsStatus.textContent = ''
-  ui.domainReload.hidden = true
-}
-
-function renderDomainListIssues(domainLists) {
-  // URL을 검사할 수 없는 탭에서도 목록 복구에 필요한 상태를 설정에 표시한다.
-  ui.domainListIssues.replaceChildren()
-  for (const { list, status } of domainLists.userListIssues ?? []) {
-    const entry = document.createElement('li')
-    entry.textContent = message(`domainListIssue_${status}`, list ? message(list) : undefined)
-    ui.domainListIssues.append(entry)
-  }
-  ui.domainListIssues.hidden = ui.domainListIssues.childElementCount === 0
 }
 
 function renderResult(result, risk) {
@@ -261,34 +230,30 @@ function renderResult(result, risk) {
   renderRisk(risk)
 }
 
-async function inspect(includeFiltering = false, reloadForm) {
+async function inspect() {
   clearResult('loading')
   try {
-    const { result, risk, showHostSignals, domainLists, protection, filtering } = await request('inspect', {
-      includeDomainLists: includeFiltering || !domainBaseline,
-      includeFiltering,
-      includeExceptions: includeFiltering
+    const { result, risk, showHostSignals, protection, filtering } = await request('inspect', {
+      includeDomainLists: false, includeFiltering: true, includeExceptions: view === 'protection'
     })
     savedHostSignals = showHostSignals
     ui.hostSignals.checked = showHostSignals
-    // 편집을 시작한 저장값과 작성 중인 입력을 분리한다.
-    if (domainLists.blockedDomains && (reloadForm === 'domain' || !domainsEdited())) fillDomainLists(domainLists)
-    renderDomainListIssues(domainLists)
     renderProtection(protection)
-    if (filtering) renderFiltering(filtering, reloadForm === 'filtering')
+    if (filtering) renderFiltering(filtering)
     renderResult(result, risk)
   } catch {
     clearResult('inspectionError')
     renderProtection({ state: 'unverified', desiredEnabled: null, ruleCount: null })
+    renderFiltering({ state: 'failed', enabled: null })
     protectionLoaded = false
-    if (includeFiltering) await checkFiltering('getFilteringStatus', { includeExceptions: true }, reloadForm === 'filtering')
   }
 }
 
-async function refresh(reloadForm) {
+async function refresh() {
+  if (busy) return
   setBusy(true)
   ui.settingsError.hidden = true
-  await inspect(true, reloadForm)
+  await inspect()
   setBusy(false)
 }
 
@@ -310,48 +275,20 @@ async function changeProtection(type, payload) {
 ui.protectionEnabled.addEventListener('change', () =>
   changeProtection('setProtectionEnabled', { value: ui.protectionEnabled.checked }))
 ui.protectionRetry.addEventListener('click', () => changeProtection('refreshProtection'))
-ui.filteringRetry.addEventListener('click', async () => {
-  setBusy(true)
-  ui.filteringError.hidden = true
-  ui.filteringState.textContent = message('filtering_updating')
-  await checkFiltering('refreshFiltering', { includeExceptions: true })
-  setBusy(false)
-})
-ui.filteringForm.addEventListener('submit', async event => {
-  event.preventDefault()
-  if (ui.filteringFields.disabled) return
-  setBusy(true)
-  ui.filteringError.hidden = true
-  await checkFiltering('setFilteringSettings', { value: readFilteringForm(), expected: filteringBaseline })
-  setBusy(false)
-})
-ui.refresh.addEventListener('click', () => refresh())
-ui.filteringReload.addEventListener('click', () => refresh('filtering'))
-ui.domainReload.addEventListener('click', () => refresh('domain'))
-ui.domainLists.addEventListener('submit', async event => {
-  event.preventDefault()
-  if (ui.domainFields.disabled) return
-  setBusy(true)
-  ui.domainListsStatus.textContent = ''
+ui.filteringRetry.addEventListener('click', () => loadFiltering(false, 'refreshFiltering'))
+ui.refresh.addEventListener('click', refresh)
+async function openOptions(error) {
+  error.hidden = true
   try {
-    const domainLists = await request('setDomainLists', {
-      value: readDomainForm(), expected: domainBaseline
-    })
-    if (domainLists.conflict) {
-      ui.domainReload.hidden = false
-      ui.domainListsStatus.textContent = message('settingsEditConflict')
-      return
-    }
-    fillDomainLists(domainLists)
-    renderDomainListIssues(domainLists)
-    ui.domainListsStatus.textContent = message('domainListsSaved')
-    await inspect()
+    await chrome.runtime.openOptionsPage()
   } catch {
-    ui.domainListsStatus.textContent = message('domainListsError')
-  } finally {
-    setBusy(false)
+    error.textContent = message('settingsError')
+    error.hidden = false
   }
-})
+}
+document.querySelector('#open-options').addEventListener('click', () => openOptions(document.querySelector('#options-error')))
+document.querySelector('#filtering-options').addEventListener('click', () => openOptions(document.querySelector('#filtering-error')))
+
 ui.hostSignals.addEventListener('change', async () => {
   setBusy(true)
   ui.settingsError.hidden = true
@@ -369,7 +306,6 @@ ui.hostSignals.addEventListener('change', async () => {
   }
 })
 
-void refresh()
 
 const privacyButton = document.querySelector('#privacy-inspect')
 const privacyState = document.querySelector('#privacy-state')
@@ -435,6 +371,7 @@ async function refreshActivity(type = 'getActivity', payload) {
   activitySwitch.disabled = activityRefresh.disabled = activityClear.disabled = activityDelete.disabled = activityCancel.disabled = true
   try {
     activitySnapshot = await request(type, payload)
+    activityNeedsRefresh = false
     const { enabled, damaged, count, entries } = activitySnapshot
     activityStatus.textContent = [message('activityCount', String(count)), damaged ? message('activityDamaged') : '']
       .filter(Boolean).join(' ')
@@ -472,7 +409,7 @@ async function refreshActivity(type = 'getActivity', payload) {
 
 activityPanel.addEventListener('toggle', () => {
   activityConfirm.hidden = true
-  if (activityPanel.open) void refreshActivity()
+  if (view === 'activity' && activityPanel.open) void refreshActivity()
   else activityRefreshPending = false
 })
 activitySwitch.addEventListener('change', () => refreshActivity('setActivityEnabled', { value: activitySwitch.checked }))
@@ -484,3 +421,36 @@ activityDelete.addEventListener('click', async () => {
   // 조회 중에는 확인을 유지하고, 실제 삭제 응답을 받은 뒤에만 닫는다.
   if (await refreshActivity('clearActivity')) activityConfirm.hidden = true
 })
+
+const viewButtons = [...document.querySelectorAll('[data-view-button]')]
+const views = new Map(viewButtons.map(button => [button.dataset.viewButton, document.getElementById(button.getAttribute('aria-controls'))]))
+const scrollContainer = document.querySelector('main')
+function showView(next) {
+  if (view === next) return
+  view = next
+  // 화면은 한 번 구성하고 선택한 패널만 표시한다.
+  for (const button of viewButtons) {
+    const current = button.dataset.viewButton
+    const selected = current === view
+    button.setAttribute('aria-pressed', String(selected))
+    views.get(current).hidden = !selected
+  }
+  ui.refresh.hidden = next !== 'home'
+  scrollContainer.scrollTop = 0
+  if (next === 'protection') void loadProtectionView()
+  if (next === 'activity' && (activityNeedsRefresh || !activitySnapshot)) void refreshActivity()
+}
+
+for (const button of viewButtons) {
+  button.addEventListener('click', () => showView(button.dataset.viewButton))
+}
+document.querySelector('#privacy-shortcut').addEventListener('click', () => {
+  showView('protection')
+  privacyButton.focus()
+})
+for (const element of document.querySelectorAll('[data-i18n-aria]')) {
+  element.setAttribute('aria-label', message(element.dataset.i18nAria))
+}
+document.querySelector('#version').textContent = message('displayVersion', chrome.runtime.getManifest().version)
+void mountTheme()
+void refresh()

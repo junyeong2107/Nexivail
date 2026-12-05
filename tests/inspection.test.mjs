@@ -225,6 +225,18 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   assert.equal(compact.data.filtering.requested.valid, undefined)
   assert.equal(compact.data.filtering.state, 'ready')
   assert.equal(ruleReads, 1)
+  const optionsSender = { id, url: `chrome-extension://${id}/options/index.html` }
+  for (const type of ['inspect', 'inspectPrivacy', 'getActivity', 'setHostSignals', 'getDashboardProtection']) {
+    assert.equal(listener({ type }, optionsSender, unexpectedResponse), undefined)
+  }
+  assert.equal(listener({ type: 'setDomainLists', value: {} }, optionsSender, unexpectedResponse), undefined)
+  assert.equal(listener({ type: 'getEditorSettings' }, sender, unexpectedResponse), undefined)
+  const editor = await new Promise(resolve =>
+    assert.equal(listener({ type: 'getEditorSettings' }, optionsSender, resolve), true))
+  assert.equal(editor.ok, true)
+  assert.deepEqual(editor.data.domainLists.blockedDomains, blockedDomains)
+  assert.deepEqual(editor.data.filtering.requested.exceptions, [])
+  assert.doesNotMatch(JSON.stringify(editor), /hostname|risks?|verifiedLists/)
   storageListener({ domainLists: {} }, 'sync')
   storageListener({ showHostSignals: {} }, 'local')
   assert.strictEqual((await inspect({})).data.domainLists, first.data.domainLists)

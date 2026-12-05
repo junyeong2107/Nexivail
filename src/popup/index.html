@@ -9,11 +9,17 @@
   </head>
   <body>
     <header>
-      <h1>Nexivail</h1>
+      <div class="brand"><img src="../assets/icon-48.png" alt="" width="34" height="34"><h1>Nexivail</h1></div>
       <button id="refresh" type="button" data-i18n="refresh" disabled></button>
     </header>
+    <nav class="navigation" data-i18n-aria="viewNavigation">
+      <button type="button" data-view-button="home" aria-controls="view-home" aria-pressed="true" data-i18n="viewHome"></button>
+      <button type="button" data-view-button="protection" aria-controls="view-protection" aria-pressed="false" data-i18n="viewProtection"></button>
+      <button type="button" data-view-button="activity" aria-controls="view-activity" aria-pressed="false" data-i18n="viewActivity"></button>
+      <button type="button" data-view-button="settings" aria-controls="view-settings" aria-pressed="false" data-i18n="viewSettings"></button>
+    </nav>
     <main>
-      <section class="inspection" aria-labelledby="inspection-title">
+      <div id="view-home" class="view"><section class="inspection" aria-labelledby="inspection-title">
         <h2 id="inspection-title" data-i18n="inspectionTitle"></h2>
         <div role="status" aria-atomic="true">
           <p id="hostname" hidden></p>
@@ -25,18 +31,31 @@
             <h3 data-i18n="riskTitle"></h3>
             <p id="risk-level"></p>
             <p id="risk-score"></p>
+            <p id="risk-leading" class="hint" hidden></p>
+            <p id="risk-partial" class="hint" data-i18n="riskPartial" hidden></p>
+            <details><summary data-i18n="riskDetails"></summary>
             <p id="registered-domain" hidden></p>
             <p id="known-list-status"></p>
             <p id="list-match" hidden></p>
             <ul id="risk-evidence" hidden></ul>
             <p class="hint" data-i18n="urlChecksCompleted"></p>
             <ul id="unchecked-items" hidden></ul>
-            <p class="hint" data-i18n="riskNote"></p>
+            <p class="hint" data-i18n="riskNote"></p></details>
           </div>
         </div>
         <p class="hint" data-i18n="inspectionNote"></p>
       </section>
-      <section aria-labelledby="protection-title">
+      <section aria-labelledby="home-protection-title">
+        <div class="card-heading">
+          <h2 id="home-protection-title" data-i18n="viewProtection"></h2>
+          <button type="button" id="privacy-shortcut" data-i18n="privacyInspect"></button>
+        </div>
+        <dl class="status-rows">
+          <div><dt data-i18n="protectionTitle"></dt><dd id="home-domain"></dd></div>
+          <div><dt data-i18n="filteringTitle"></dt><dd id="home-filtering"></dd></div>
+        </dl>
+      </section></div>
+      <div id="view-protection" class="view" hidden><section aria-labelledby="protection-title">
         <h2 id="protection-title" data-i18n="protectionTitle"></h2>
         <label>
           <input id="protection-enabled" type="checkbox" aria-describedby="protection-note" disabled>
@@ -65,14 +84,12 @@
           <fieldset id="filtering-fields" disabled>
             <label><input id="ad-filter" type="checkbox"><span data-i18n="filteringAds"></span></label>
             <label><input id="tracker-filter" type="checkbox"><span data-i18n="filteringTrackers"></span></label>
-            <label for="filtering-sites" data-i18n="filteringSites"></label>
-            <textarea id="filtering-sites" rows="2" spellcheck="false" aria-describedby="filtering-sites-note"></textarea>
-            <p id="filtering-sites-note" class="hint" data-i18n="filteringSitesNote"></p>
             <button type="submit" data-i18n="filteringSave"></button>
             <button id="filtering-reload" type="button" data-i18n="settingsReloadSaved" hidden></button>
           </fieldset>
         </form>
         <button id="filtering-retry" type="button" data-i18n="protectionRetry" hidden></button>
+        <button id="filtering-options" type="button" data-i18n="openOptions" hidden></button>
         <p id="filtering-error" role="alert" hidden></p>
       </section>
       <section aria-labelledby="privacy-title">
@@ -84,34 +101,38 @@
           <ul id="privacy-findings" hidden></ul>
         </div>
       </section>
-      <section class="settings" aria-labelledby="settings-title">
-        <h2 id="settings-title" data-i18n="settingsTitle"></h2>
-        <label>
-          <input id="host-signals" type="checkbox" aria-describedby="settings-note" disabled>
-          <span data-i18n="hostSignals"></span>
-        </label>
-        <p class="hint" id="settings-note" data-i18n="hostSignalsNote"></p>
-        <p id="settings-error" role="alert" hidden></p>
-        <ul id="domain-list-issues" aria-live="polite" hidden></ul>
-        <details>
-          <summary data-i18n="domainListsTitle"></summary>
-          <p class="hint" id="domain-lists-note" data-i18n="domainListsNote"></p>
-          <form id="domain-lists" aria-describedby="domain-lists-note">
-            <fieldset id="domain-fields" disabled>
-              <label for="blocked-domains" data-i18n="blockedDomains"></label>
-              <textarea id="blocked-domains" rows="3" spellcheck="false"></textarea>
-              <label for="exception-domains" data-i18n="exceptionDomains"></label>
-              <textarea id="exception-domains" rows="3" spellcheck="false"></textarea>
-              <button type="submit" data-i18n="saveDomainLists"></button>
-              <button id="domain-reload" type="button" data-i18n="settingsReloadSaved" hidden></button>
-            </fieldset>
-          </form>
-          <p id="domain-lists-status" role="status"></p>
-        </details>
-      </section>
-      <section aria-label="Activity">
+      </div>
+      <div id="view-settings" class="view" hidden>
+        <section aria-labelledby="settings-title">
+          <h2 id="settings-title" data-i18n="settingsTitle"></h2>
+          <label><input id="host-signals" type="checkbox" disabled><span data-i18n="hostSignals"></span></label>
+          <p class="hint" data-i18n="hostSignalsNote"></p>
+          <p id="settings-error" role="alert" hidden></p>
+        </section>
+        <section>
+          <label for="theme" data-i18n="themeLabel"></label>
+          <select id="theme" disabled>
+            <option value="system" data-i18n="themeSystem"></option>
+            <option value="light" data-i18n="themeLight"></option>
+            <option value="dark" data-i18n="themeDark"></option>
+          </select>
+          <p id="theme-status" role="status"></p>
+        </section>
+        <section>
+          <h2 data-i18n="domainListsTitle"></h2>
+          <button id="open-options" type="button" data-i18n="openOptions"></button>
+          <p id="options-error" role="alert" hidden></p>
+        </section>
+        <section>
+          <h2 data-i18n="privacyTitle"></h2>
+          <p class="hint" data-i18n="localDataPolicy"></p>
+          <p class="hint" data-i18n="activityPolicy"></p>
+          <p id="version" class="hint"></p>
+        </section>
+      </div>
+      <div id="view-activity" class="view" hidden><section aria-label="Activity">
         <p id="activity-warning" role="alert" hidden></p>
-        <details id="activity-panel">
+        <details id="activity-panel" open>
           <summary data-i18n="activityTitle"></summary>
           <p class="hint" data-i18n="activityPolicy" id="activity-policy"></p>
           <label><input id="activity-enabled" type="checkbox" aria-describedby="activity-policy" disabled>
@@ -128,6 +149,7 @@
           </div>
         </details>
       </section>
+      </div>
     </main>
   </body>
 </html>

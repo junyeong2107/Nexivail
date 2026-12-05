@@ -213,7 +213,7 @@ test('worker logs confirmed changes only, separates DNR failure, and keeps URL s
   const ignore = { addListener() {} }
   const previous = globalThis.chrome
   globalThis.chrome = {
-    runtime: { id, getURL: () => url, onMessage: { addListener: callback => { listener = callback } },
+    runtime: { id, getURL: path => `chrome-extension://${id}/${path}`, onMessage: { addListener: callback => { listener = callback } },
       onInstalled: ignore, onStartup: ignore },
     storage: { onChanged: ignore, local: {
       async get(keys) {

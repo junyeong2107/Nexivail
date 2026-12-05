@@ -1,5 +1,7 @@
 # Nexivail
 
+0.4.0의 팝업은 홈, 보호, 활동, 설정 네 화면으로 구성된다. 홈에서 현재 페이지의 연결과 위험 신호를 확인하고 보호 화면에서 차단과 개인정보 검사를 관리한다. 설정에서 별도 Chrome 설정 페이지를 열어 긴 목록을 편집할 수 있다. [Phase 4.1 화면과 검증 결과](docs/PHASE_4_1_REPORT.md)
+
 Nexivail은 현재 탭 주소를 검사하고 사용자가 선택한 호스트의 HTTP·HTTPS 요청을 차단하는 Chrome Manifest V3 확장 프로그램이다. 선택 설정으로 일부 제3자 광고·추적기 요청도 차단한다. 팝업에는 요청 기반 개인정보 위험 검사와 선택형 보호 활동 기록이 있다. 실제 개인정보 전송 감시와 다운로드 검사는 후속 범위다. 검사 결과와 설정은 Chrome의 한국어 또는 영어 UI 언어에 맞춰 표시한다.
 
 ## IntelliJ IDEA에서 열고 Chrome에 설치하기
@@ -117,11 +119,13 @@ tar.exe -a -cf dist/Nexivail.zip -C src manifest.json `
   rules/filtering-policy.mjs rules/ads-rules.json rules/tracker-rules.json rules/filter-data-NOTICE.txt `
   background/privacy-inspection.mjs content/privacy-inspector.mjs core/privacy-analyzer.mjs `
   background/activity-manager.mjs storage/activity-store.mjs `
-  _locales/en/messages.json _locales/ko/messages.json
+  _locales/en/messages.json _locales/ko/messages.json `
+  assets/icon-16.png assets/icon-32.png assets/icon-48.png assets/icon-128.png `
+  options/index.html options/options.css options/options.mjs ui/editors.mjs ui/theme.mjs
 tar.exe -tf dist/Nexivail.zip
 ```
 
-목록에 파일 32개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. PSL 모듈의 MPL 2.0 고지와 변환 필터 데이터의 CC BY-SA 3.0 고지를 포함한다. 두 데이터의 원본과 생성기는 저장소에서 확인할 수 있다. ZIP에는 실행 리소스와 라이선스 고지만 포함한다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [필터 데이터 재현](docs/FILTER_DATA.md) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
+목록에 파일 41개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. PSL 모듈의 MPL 2.0 고지와 변환 필터 데이터의 CC BY-SA 3.0 고지를 포함한다. 두 데이터의 원본과 생성기는 저장소에서 확인할 수 있다. ZIP에는 실행 리소스와 라이선스 고지만 포함한다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [필터 데이터 재현](docs/FILTER_DATA.md) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)
 
 로컬 개발과 현재 기능의 운영에 별도 비용이 없다. Chrome 웹 스토어에서 처음 발행할 개발자 계정에는 일회성 등록비가 있다. [개발자 등록 안내](https://developer.chrome.com/docs/webstore/register)
 

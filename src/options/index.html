@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none';">
+    <title>Nexivail</title>
+    <link rel="stylesheet" href="./options.css">
+    <script type="module" src="./options.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <h1 data-i18n="optionsTitle"></h1>
+      <div class="theme-control">
+        <label for="theme" data-i18n="themeLabel"></label>
+        <select id="theme" aria-describedby="theme-status" disabled>
+          <option value="system" data-i18n="themeSystem"></option>
+          <option value="light" data-i18n="themeLight"></option>
+          <option value="dark" data-i18n="themeDark"></option>
+        </select>
+        <p id="theme-status" class="error" role="status"></p>
+      </div>
+    </header>
+    <main>
+      <div id="options-feedback">
+        <p id="options-load-status" role="status" data-i18n="optionsLoading"></p>
+        <button id="options-retry" type="button" data-i18n="protectionRetry" hidden></button>
+      </div>
+      <section aria-labelledby="domains-title">
+        <h2 id="domains-title" data-i18n="domainListsTitle"></h2>
+        <p class="hint" id="domain-lists-note" data-i18n="domainListsNote"></p>
+        <ul id="domain-list-issues" aria-live="polite" hidden></ul>
+        <form id="domain-lists" aria-describedby="domain-lists-note">
+          <fieldset id="domain-fields" disabled>
+            <div class="domain-inputs">
+              <div class="entry">
+                <label for="blocked-domains" data-i18n="blockedDomains"></label>
+                <textarea id="blocked-domains" rows="10" spellcheck="false" aria-describedby="blocked-count"></textarea>
+                <p id="blocked-count" class="count"></p>
+              </div>
+              <div class="entry">
+                <label for="exception-domains" data-i18n="exceptionDomains"></label>
+                <textarea id="exception-domains" rows="10" spellcheck="false" aria-describedby="exception-count"></textarea>
+                <p id="exception-count" class="count"></p>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="primary" type="submit" data-i18n="saveDomainLists"></button>
+              <button id="domain-reload" type="button" data-i18n="settingsReloadSaved" hidden></button>
+            </div>
+          </fieldset>
+        </form>
+        <p id="domain-lists-status" role="status" hidden></p>
+      </section>
+      <section aria-labelledby="filtering-title">
+        <h2 id="filtering-title" data-i18n="filteringTitle"></h2>
+        <p class="hint" data-i18n="filteringScope"></p>
+        <form id="filtering-form">
+          <fieldset id="filtering-fields" disabled>
+            <div class="filter-toggles">
+              <label><input id="ad-filter" type="checkbox"><span data-i18n="filteringAds"></span></label>
+              <label><input id="tracker-filter" type="checkbox"><span data-i18n="filteringTrackers"></span></label>
+            </div>
+            <div class="entry">
+              <label for="filtering-sites" data-i18n="filteringSites"></label>
+              <p id="filtering-sites-note" class="hint" data-i18n="filteringSitesNote"></p>
+              <textarea id="filtering-sites" rows="8" spellcheck="false" aria-describedby="filtering-sites-note filtering-count"></textarea>
+              <p id="filtering-count" class="count"></p>
+            </div>
+            <div class="actions">
+              <button class="primary" type="submit" data-i18n="filteringSave"></button>
+              <button id="filtering-reload" type="button" data-i18n="settingsReloadSaved" hidden></button>
+            </div>
+          </fieldset>
+        </form>
+        <p id="filtering-state" class="hint" role="status" hidden></p>
+        <p id="filtering-error" class="error" role="alert" hidden></p>
+      </section>
+    </main>
+  </body>
+</html>
