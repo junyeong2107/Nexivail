@@ -5,7 +5,7 @@ const CHROME_STATES = new Set(['file', 'url', 'content', 'uncommon', 'host', 'un
 const LEVELS = new Set(['high', 'moderate', 'low', 'unavailable'])
 const RESULT_STATES = new Set(['empty', 'partial', 'complete'])
 const SIGNALS = new Set(['executable', 'script', 'shortcut', 'macro', 'doubleExtension', 'bidiFilename',
-  'mimeMismatch', 'httpDownload', 'publicIpHost', 'loopbackHost', 'crossSiteRedirect', 'downgrade', 'originChanged'])
+  'mimeMismatch', 'activeMime', 'httpDownload', 'publicIpHost', 'loopbackHost', 'crossSiteRedirect', 'downgrade', 'originChanged'])
 
 export function mountDownloads({ request, message }) {
   const home = document.getElementById('home-downloads')
@@ -116,16 +116,10 @@ export function mountDownloads({ request, message }) {
     if (view !== 'protection' || disable.disabled || disable.hidden) return
     beginChange('disabling')
     try {
-      // 먼저 설정을 끄고 나서 선택 권한을 제거한다.
+      // 팝업이 닫혀도 Worker가 설정 변경과 선택 권한 제거를 마친다.
       configuration = await request('setDownloadEnabled', { value: false })
       if (configuration.enabled) throw new Error('Download settings still enabled')
-      if (configuration.permission !== 'missing') {
-        try {
-          if (!await chrome.permissions.remove(DOWNLOADS_PERMISSION)) showError('downloadPermissionRemoveFailed')
-        } catch {
-          showError('downloadPermissionRemoveFailed')
-        }
-      }
+      if (configuration.removalFailed === true) showError('downloadPermissionRemoveFailed')
     } catch {
       showError('downloadDisableFailed')
     } finally {

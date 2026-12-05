@@ -25,6 +25,13 @@ export const FORMATS_BY_EXTENSION = new Map(Object.entries(FILE_FORMATS).flatMap
   extensions.map(extension => [extension, format])))
 export const DOCUMENT_FORMATS = new Set(['pdf', 'word', 'spreadsheet', 'presentation', 'text', 'openDocument'])
 
+const MACRO_MIME_FORMATS = {
+  word: ['application/vnd.ms-word.document.macroenabled.12', 'application/vnd.ms-word.template.macroenabled.12'],
+  spreadsheet: ['application/vnd.ms-excel.sheet.macroenabled.12', 'application/vnd.ms-excel.addin.macroenabled.12'],
+  presentation: ['application/vnd.ms-powerpoint.presentation.macroenabled.12']
+}
+export const MACRO_MIME_TYPES = new Set(Object.values(MACRO_MIME_FORMATS).flat())
+
 const MIME_FORMATS = {
   executable: ['application/x-msdownload', 'application/x-msdos-program', 'application/x-msi',
     'application/x-dosexec', 'application/x-executable', 'application/x-sharedlib', 'application/x-mach-binary',
@@ -41,14 +48,14 @@ const MIME_FORMATS = {
   pdf: ['application/pdf'],
   word: ['application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.template',
-    'application/vnd.ms-word.document.macroenabled.12', 'application/vnd.ms-word.template.macroenabled.12'],
+    ...MACRO_MIME_FORMATS.word],
   spreadsheet: ['application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
-    'application/vnd.ms-excel.sheet.macroenabled.12', 'application/vnd.ms-excel.addin.macroenabled.12'],
+    ...MACRO_MIME_FORMATS.spreadsheet],
   presentation: ['application/vnd.ms-powerpoint',
     'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
-    'application/vnd.ms-powerpoint.presentation.macroenabled.12'],
+    ...MACRO_MIME_FORMATS.presentation],
   text: ['text/plain', 'text/markdown', 'text/csv', 'text/tab-separated-values', 'text/html',
     'text/xml', 'application/rtf', 'text/rtf', 'application/json', 'application/xml'],
   openDocument: ['application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.spreadsheet',

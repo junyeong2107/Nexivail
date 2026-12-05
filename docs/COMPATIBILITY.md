@@ -37,3 +37,7 @@ Manifest V3와 최소 Chrome 123을 유지했다. 팝업은 386px 너비와 570p
 ## Phase 4.2 다운로드 API
 
 최소 Chrome 123과 Manifest V3를 유지한다. 다운로드 검사에는 `downloads.search()`의 `limit`, `startedAfter`, `orderBy`를 사용한다. 선택적 권한은 버튼 클릭에서 요청한다. 알려지지 않은 Chrome 위험 코드는 미확인으로 처리한다. [다운로드 API](https://developer.chrome.com/docs/extensions/reference/api/downloads) · [권한 API](https://developer.chrome.com/docs/extensions/reference/api/permissions)
+
+## Phase 4.3 검증 범위
+
+0.4.2는 Manifest V3와 최소 Chrome 123을 유지한다. 기존 ES Modules 및 정적 모듈 불러오기 방식을 사용한다. 선택적 다운로드 권한과 실제 결정 상태를 구분하고, 실제 권한 확인창과 격리 시험본의 결과를 별도로 기록한다. [통합 검증 보고서](PHASE_4_3_REPORT.md)

@@ -635,6 +635,7 @@
     }
   },
   "activityType_download": { "message": "Download review" },
+  "activityLoading": { "message": "Loading activity…" },
   "downloadTitle": { "message": "Download warnings" },
   "downloadScope": { "message": "Allow access to Chrome’s download history to check up to 10 downloads from the past 24 hours on this device. The check looks for warning signs in download details, including file type and connection." },
   "downloadPolicy": { "message": "Download review uses optional permission. Nexivail keeps no download names, URLs, or paths. The optional activity log can include the review outcome." },
@@ -697,6 +698,7 @@
   "downloadSignal_doubleExtension": { "message": "The name uses two file extensions." },
   "downloadSignal_bidiFilename": { "message": "The name has invisible characters or characters that change text direction." },
   "downloadSignal_mimeMismatch": { "message": "The reported content type conflicts with the file extension." },
+  "downloadSignal_activeMime": { "message": "The reported content type indicates a program, script, shortcut, or macro-enabled document." },
   "downloadSignal_httpDownload": { "message": "The download used an unencrypted HTTP connection." },
   "downloadSignal_publicIpHost": { "message": "The download source uses a public IP address as its host." },
   "downloadSignal_loopbackHost": { "message": "The download source uses a loopback host." },

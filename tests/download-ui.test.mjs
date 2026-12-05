@@ -59,13 +59,14 @@ test('home reads status only and leaving Protection suppresses late rows', async
   assert.deepEqual(calls, ['inspectDownloads'])
 })
 
-test('activation opens the permission request synchronously and disable persists before permission removal', async () => {
+test('activation requests permission synchronously and delegates disabling and removal to the Worker', async () => {
   const order = []
   const state = {enabled:false,permission:'missing'}
   const { controller, element } = fixture(state, (type, payload) => {
     assert.equal(type, 'setDownloadEnabled')
     order.push(payload.value)
     Object.assign(state, { enabled: payload.value })
+    if (!payload.value) state.permission = 'missing'
     return state
   })
   chrome.permissions.request = ({ permissions }) => {
@@ -74,18 +75,16 @@ test('activation opens the permission request synchronously and disable persists
     state.permission = 'granted'
     return Promise.resolve(true)
   }
-  chrome.permissions.remove = () => {
-    order.push('remove')
-    state.permission = 'missing'
-    return Promise.resolve(true)
-  }
+  chrome.permissions.remove = () => assert.fail('Popup delegated permission removal to Worker')
   controller.showView('protection')
   await tick()
   const enabling = element('download-enable').click()
   assert.deepEqual(order, ['request'])
   await enabling
   await element('download-disable').click()
-  assert.deepEqual(order, ['request', true, false, 'remove'])
+  assert.deepEqual(order, ['request', true, false])
+  assert.equal(element('download-state').textContent, 'downloadStatus_off')
+  assert.equal(element('download-error').hidden, true)
 })
 test('permission removal invalidates a pending or displayed result', async () => {
   const state = {enabled:true,permission:'granted'}
@@ -125,11 +124,12 @@ test('result rendering caps rows and uses only fixed codes, including a zero cou
 
 test('failed permission removal leaves the feature off with an explicit retry affordance', async () => {
   const state = {enabled:true,permission:'granted'}
+  let popupRemovalAttempts = 0
   const { controller, element } = fixture(state, (type, payload) => {
     state.enabled = payload.value
-    return state
+    return { ...state, removalFailed: true }
   })
-  chrome.permissions.remove = async () => false
+  chrome.permissions.remove = async () => { popupRemovalAttempts++; return false }
   controller.showView('protection')
   await tick()
   await element('download-disable').click()
@@ -137,6 +137,7 @@ test('failed permission removal leaves the feature off with an explicit retry af
   assert.equal(element('download-error').textContent, 'downloadPermissionRemoveFailed')
   assert.equal(element('download-disable').hidden, false)
   assert.equal(element('download-inspect').hidden, true)
+  assert.equal(popupRemovalAttempts, 0)
 })
 test('denying optional permission keeps the feature off without writing settings or searching', async () => {
   const state = { enabled: false, permission: 'missing' }

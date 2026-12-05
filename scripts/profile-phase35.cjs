@@ -11,6 +11,7 @@ const root = path.resolve(process.env.NEX_PHASE31_SRC ?? 'src')
 const chrome123 = process.env.NEX_PHASE31_OLD
 const parent = path.resolve(os.tmpdir())
 const prefix = 'nexivail-phase35-profile-'
+const trial = process.env.NEX_PHASE35_STATE ?? 'off'
 
 async function until(check, timeout = 12000) {
   const deadline = performance.now() + timeout
@@ -37,7 +38,8 @@ class Browser {
       '--host-resolver-rules=MAP * 127.0.0.1, EXCLUDE localhost',
       '--remote-debugging-port=0', '--user-data-dir=' + this.profile
     ]
-    if (chrome123) args.push('--disable-extensions-except=' + root, '--load-extension=' + root)
+    if (trial === 'uninstalled') args.push('--disable-extensions')
+    else if (chrome123) args.push('--disable-extensions-except=' + root, '--load-extension=' + root)
     const executable = chrome123 || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
     this.process = spawn(executable, [...args, 'about:blank'], { stdio: 'ignore', windowsHide: true })
     const started = once(this.process, 'spawn')
@@ -121,12 +123,13 @@ class Browser {
   }
 }
 
-async function idle(browser, popup, context, seconds) {
-  await browser.call('Target.closeTarget', { targetId: popup.targetId })
+async function idle(browser, popup, context, seconds, workload) {
+  if (popup) await browser.call('Target.closeTarget', { targetId: popup.targetId })
   const start = performance.now()
   let remaining = seconds * 1000
   do {
     await delay(Math.min(30000, remaining))
+    await workload?.()
     // 브라우저 수준의 프로세스 정보만 조회해 Worker의 자연 종료를 방해하지 않는다.
     const { processInfo } = await browser.call('SystemInfo.getProcessInfo')
     const ids = processInfo.map(process => process.id).join(',')
@@ -217,6 +220,8 @@ async function compare(browser, popup, send, context) {
 async function main() {
   const mode = process.argv[2] ?? 'compare'
   if (!['compare', 'idle', 'repeat'].includes(mode)) throw Error('Use compare, idle, or repeat')
+  if (!['uninstalled', 'off', 'active', 'download-ready', 'repeated'].includes(trial) ||
+      (mode !== 'idle' && trial !== 'off')) throw Error('NEX_PHASE35_STATE applies only to idle profiling')
   const seconds = Number(process.argv[3] ?? '33')
   if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > 28800) throw Error('Invalid duration')
   const profile = fs.mkdtempSync(path.join(parent, prefix))
@@ -224,14 +229,44 @@ async function main() {
   try {
     const start = performance.now()
     const version = await browser.launch()
+    if (trial === 'uninstalled') {
+      await idle(browser, null, { browser: version, trial }, seconds)
+      return
+    }
     const id = chrome123 ? new URL((await until(() => browser.worker())).url).hostname
       : (await browser.call('Extensions.loadUnpacked', { path: root })).id
     const popup = await browser.tab('chrome-extension://' + id + '/popup/index.html')
     await until(() => browser.evaluate(popup.sid, "document.querySelector('#refresh')?.disabled === false"))
-    const context = { browser: version, ready: performance.now() - start }
-    const send = (type, value) => browser.evaluate(popup.sid,
+    const context = { browser: version, trial, ready: performance.now() - start }
+    const send = (type, value, target = popup) => browser.evaluate(target.sid,
       'chrome.runtime.sendMessage(' + JSON.stringify({ type, value }) + ')', 30000)
-    if (mode === 'idle') await idle(browser, popup, context, seconds)
+    if (mode === 'idle') {
+      if (trial === 'active' || trial === 'repeated') {
+        assert((await send('setDomainLists', { blockedDomains: 'blocked.example.test', exceptionDomains: '' })).ok)
+        assert.equal((await send('setProtectionEnabled', true)).data.state, 'active')
+        assert.equal((await send('setFilteringSettings', {
+          adBlockingEnabled: true, trackerBlockingEnabled: true, exceptions: ''
+        })).data.state, 'ready')
+      }
+      if (trial === 'download-ready') {
+        const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'))
+        assert(manifest.permissions.includes('downloads'), 'Use a disposable native Downloads fixture')
+        const response = await send('setDownloadEnabled', true)
+        assert.equal(response.data?.permission, 'granted')
+        assert.equal(response.data.enabled, true)
+      }
+      // 반복 시험도 각 표본 사이에 문서를 닫아 상시 열린 팝업의 비용과 구분한다.
+      const workload = trial === 'repeated' ? async () => {
+        const target = await browser.tab('chrome-extension://' + id + '/popup/index.html')
+        try {
+          await until(() => browser.evaluate(target.sid, "document.querySelector('#refresh')?.disabled === false"))
+          for (let i = 0; i < 20; i++) assert((await send('inspect', undefined, target)).ok)
+        } finally {
+          await browser.call('Target.closeTarget', { targetId: target.targetId })
+        }
+      } : undefined
+      await idle(browser, popup, context, seconds, workload)
+    }
     else if (mode === 'compare') await compare(browser, popup, send, context)
     else {
       assert((await send('setProtectionEnabled', true)).ok)

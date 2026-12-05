@@ -55,7 +55,6 @@ let protectionLoaded = false
 let view = 'home'
 let busy = false
 let protectionPending = false
-let activityNeedsRefresh = true
 const downloads = mountDownloads({ request, message })
 const editors = mountEditors({
   request,
@@ -66,10 +65,6 @@ const editors = mountEditors({
 async function request(type, payload = {}) {
   const response = await chrome.runtime.sendMessage({ type, ...payload })
   if (response?.activity === 'failed') activityWarning.hidden = false
-  if (response?.activity === 'saved') {
-    activityNeedsRefresh = true
-    if (view === 'activity' && activityPanel.open) void refreshActivity()
-  }
   if (!response?.ok) throw new Error('Nexivail request failed')
   return response.data
 }
@@ -314,16 +309,22 @@ const privacyState = document.querySelector('#privacy-state')
 const privacyFindings = document.querySelector('#privacy-findings')
 let privacyRun = 0
 
-ui.refresh.addEventListener('click', () => {
-  // 기본 재검사 후에도 이전 페이지의 개인정보 결과를 재사용하지 않는다.
+function clearPrivacy() {
+  // 화면 전환과 재검사는 오래된 페이지의 응답도 무효화한다.
   privacyRun++
+  privacyButton.disabled = false
   privacyState.textContent = message('privacy_idle')
   privacyFindings.replaceChildren()
   privacyFindings.hidden = true
+}
+
+ui.refresh.addEventListener('click', () => {
+  clearPrivacy()
   void downloads.refreshStatus()
 })
 
 privacyButton.addEventListener('click', async () => {
+  if (view !== 'protection' || privacyButton.disabled) return
   const run = ++privacyRun
   privacyButton.disabled = true
   privacyState.textContent = message('privacy_running')
@@ -343,7 +344,7 @@ privacyButton.addEventListener('click', async () => {
   } catch {
     if (run === privacyRun) privacyState.textContent = message('privacy_failed')
   } finally {
-    privacyButton.disabled = false
+    if (run === privacyRun) privacyButton.disabled = false
   }
 })
 
@@ -361,6 +362,7 @@ let activityDate
 let activitySnapshot
 let activityBusy = false
 let activityRefreshPending = false
+let activityRevision = 0
 
 activityPanel.closest('section').setAttribute('aria-label', message('activityTitle'))
 activityWarning.textContent = message('activityWriteFailed')
@@ -370,11 +372,13 @@ async function refreshActivity(type = 'getActivity', payload) {
     if (type === 'getActivity') activityRefreshPending = true
     return
   }
+  const revision = activityRevision
   activityBusy = true
   activitySwitch.disabled = activityRefresh.disabled = activityClear.disabled = activityDelete.disabled = activityCancel.disabled = true
   try {
-    activitySnapshot = await request(type, payload)
-    activityNeedsRefresh = false
+    const result = await request(type, payload)
+    if (revision !== activityRevision) return true
+    activitySnapshot = result
     const { enabled, damaged, count, entries } = activitySnapshot
     activityStatus.textContent = [message('activityCount', String(count)), damaged ? message('activityDamaged') : '']
       .filter(Boolean).join(' ')
@@ -392,6 +396,7 @@ async function refreshActivity(type = 'getActivity', payload) {
     activitySwitch.indeterminate = false
     return true
   } catch {
+    if (revision !== activityRevision) return false
     activitySnapshot = undefined
     activityStatus.textContent = message('activityOperationFailed')
     activityList.replaceChildren()
@@ -403,12 +408,29 @@ async function refreshActivity(type = 'getActivity', payload) {
     activityRefresh.disabled = activityDelete.disabled = activityCancel.disabled = false
     activitySwitch.disabled = !activitySnapshot
     activityClear.disabled = !activitySnapshot?.count && !activitySnapshot?.damaged
-    if (activityRefreshPending && activityPanel.open) {
+    if (activityRefreshPending) {
       activityRefreshPending = false
-      void refreshActivity()
+      if (view === 'activity' && activityPanel.open) void refreshActivity()
     }
   }
 }
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !Object.hasOwn(changes, 'protectionActivity')) return
+  const { oldValue, newValue } = changes.protectionActivity
+  // 조회 중 같은 세대의 만료·손상 항목 정리는 현재 응답에서 처리한다.
+  if (activityBusy && typeof oldValue?.generation === 'string' && oldValue.generation === newValue?.generation &&
+      oldValue.enabled === newValue.enabled && Array.isArray(oldValue.entries) && Array.isArray(newValue.entries) &&
+      newValue.entries.length < oldValue.entries.length) return
+  // 다른 확장 화면에서 기록을 삭제해도 이전 목록과 대기 중인 응답을 버린다.
+  activityRevision++
+  activitySnapshot = undefined
+  activityList.replaceChildren()
+  activityList.hidden = true
+  activityStatus.textContent = message('activityLoading')
+  activitySwitch.indeterminate = activitySwitch.disabled = activityClear.disabled = true
+  if (view === 'activity' && activityPanel.open) void refreshActivity()
+})
 
 activityPanel.addEventListener('toggle', () => {
   activityConfirm.hidden = true
@@ -430,6 +452,8 @@ const views = new Map(viewButtons.map(button => [button.dataset.viewButton, docu
 const scrollContainer = document.querySelector('main')
 function showView(next) {
   if (view === next) return
+  if (view === 'protection') clearPrivacy()
+  if (view === 'activity') activityConfirm.hidden = true
   view = next
   downloads.showView(next)
   // 화면은 한 번 구성하고 선택한 패널만 표시한다.
@@ -442,7 +466,7 @@ function showView(next) {
   ui.refresh.hidden = next !== 'home'
   scrollContainer.scrollTop = 0
   if (next === 'protection') void loadProtectionView()
-  if (next === 'activity' && (activityNeedsRefresh || !activitySnapshot)) void refreshActivity()
+  if (next === 'activity' && activityPanel.open && !activitySnapshot) void refreshActivity()
 }
 
 for (const button of viewButtons) {

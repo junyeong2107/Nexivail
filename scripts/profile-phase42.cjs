@@ -150,7 +150,7 @@ function minimalPdf() {
   return body + 'trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n'
 }
 
-async function startFixture() {
+async function startFixture({ privacy = false } = {}) {
   const pdf = minimalPdf()
   const samples = {
     '/fixture.txt': { name: 'fixture.txt', type: 'text/plain', bytes: 'Nexivail loopback fixture.\n' },
@@ -172,7 +172,8 @@ async function startFixture() {
       response.end(item.bytes)
     } else {
       response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' })
-      response.end('<!doctype html><title>Nexivail Phase 4.2 loopback</title>')
+      response.end('<!doctype html><title>Nexivail Phase 4.2 loopback</title>' +
+        (privacy ? '<form method="post"><input type="password" name="fixture"></form>' : ''))
     }
   })
   server.listen(0, '127.0.0.1')
@@ -459,7 +460,9 @@ async function runtimeScenario(browser, id, label, round, origin, runIdle) {
 
   await reset()
   const after = await request(browser, popup, 'setDownloadEnabled', false)
-  assert.deepEqual(after, { ok: true, data: { enabled: false, permission: 'granted' } })
+  assert.equal(after.ok, true)
+  assert.equal(after.data.enabled, false)
+  assert.equal(after.data.permission, 'granted')
   assert.equal((await request(browser, popup, 'inspectDownloads')).data.status, 'disabled')
   await until(() => browser.evaluate(popup.sid, "document.querySelector('#download-items').childElementCount === 0"))
   result.G = { status: after.data, counts: await counts(), heap: await heap() }
@@ -470,8 +473,8 @@ async function runtimeScenario(browser, id, label, round, origin, runIdle) {
   return result
 }
 
-async function packagedScenario(browser, id, origin, mock) {
-  const popup = await openPopup(browser, id)
+async function packagedScenario(browser, id, origin, mock, { closeBeforeRelease = false } = {}) {
+  let popup = await openPopup(browser, id)
   assert.deepEqual(await request(browser, popup, 'getDownloadStatus'),
     { ok: true, data: { enabled: false, permission: 'missing' } })
   assert.deepEqual(await request(browser, popup, 'setDownloadEnabled', true),
@@ -506,21 +509,43 @@ async function packagedScenario(browser, id, origin, mock) {
   await browser.evaluate(popup.sid, `chrome.permissions.remove = async request => {
     return request?.permissions?.[0] === 'downloads'
   }; true`)
+  if (closeBeforeRelease) {
+    await browser.evaluate(worker, `
+      const removeMock = chrome.permissions.remove.bind(chrome.permissions);
+      chrome.permissions.remove = async request => {
+        await new Promise(resolve => { globalThis.releasePhase42Removal = resolve });
+        return removeMock(request);
+      };
+      true
+    `)
+  }
   await until(() => isActionable(browser, popup, disableButton))
   await click(browser, popup, disableButton)
+  if (closeBeforeRelease) {
+    await until(() => browser.evaluate(worker, "typeof releasePhase42Removal === 'function'"))
+    assert.equal(await browser.evaluate(worker,
+      "chrome.storage.local.get('downloadEnabled').then(data => data.downloadEnabled)"), false)
+    await browser.call('Target.closeTarget', { targetId: popup.targetId })
+    await browser.evaluate(worker, 'releasePhase42Removal()')
+    popup = await openPopup(browser, id)
+    await click(browser, popup, '[data-view-button="protection"]')
+    await until(() => isActionable(browser, popup, enableButton))
+    assert.equal(await browser.evaluate(worker, "phase42Probe.counts['permissions.remove']"), 1)
+  }
   await until(() => browser.evaluate(popup.sid, "document.querySelector('#download-items').childElementCount === 0"))
   const disabled = await until(async () => {
     const state = (await request(browser, popup, 'getDownloadStatus')).data
     return !state.enabled && state
   })
-  assert.equal(disabled.permission, 'granted')
-  await browser.evaluate(worker, 'chrome.permissions.remove({ permissions: [\'downloads\'] })')
+  if (disabled.permission === 'granted') {
+    await browser.evaluate(worker, 'chrome.permissions.remove({ permissions: [\'downloads\'] })')
+  }
   const released = await request(browser, popup, 'getDownloadStatus')
   assert.deepEqual(released, { ok: true, data: { enabled: false, permission: 'missing' } })
   assert(!(await visible(browser, popup, scanButton)))
 
   return { ...observed, mock: { declined: true, granted: true, ui, searchQuery: probe.fixture.query,
-    disableClearedResults: true, permissionRelease: released.data.permission } }
+    disableClearedResults: true, permissionRelease: released.data.permission, closedBeforeRelease: closeBeforeRelease } }
 }
 
 function safeRemove(directory, basenamePrefix) {
@@ -598,7 +623,15 @@ async function main() {
   }
 }
 
-main().catch(error => {
-  console.error(error)
-  process.exitCode = 1
-})
+if (require.main === module) {
+  main().catch(error => {
+    console.error(error)
+    process.exitCode = 1
+  })
+}
+
+module.exports = {
+  Browser, assertRedacted, click, cpuDelta, cpuSnapshot, extraTextNames, installProbe, isActionable,
+  measuredMessage, nativeDownloads, openPopup, packagedScenario, request, resetProbe, safeRemove, scanUi,
+  startFixture, summarize, until, waitForWorkerExit
+}

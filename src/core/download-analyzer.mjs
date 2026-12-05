@@ -2,7 +2,7 @@ import { getDomainBoundary } from './domain-boundary.mjs'
 import { isLocalIp, isLoopbackIp, normalizeWebUrl } from './domain-validator.mjs'
 import {
   ACTIVE_DOWNLOAD_KINDS, CHROME_DOWNLOAD_DANGER, DOCUMENT_FORMATS,
-  FORMATS_BY_EXTENSION, FORMATS_BY_MIME, KINDS_BY_EXTENSION, ZIP_CONTAINER_EXTENSIONS
+  FORMATS_BY_EXTENSION, FORMATS_BY_MIME, KINDS_BY_EXTENSION, MACRO_MIME_TYPES, ZIP_CONTAINER_EXTENSIONS
 } from '../rules/download-policy.mjs'
 
 const MAX_FILENAME_LENGTH = 4096
@@ -10,6 +10,7 @@ const MAX_URL_LENGTH = 8192
 const MAX_MIME_LENGTH = 256
 const INVISIBLE_FILENAME_CONTROL = /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/u
 const MIME_TYPE = /^[!#$%&'*+.^_`|~\w-]+\/[!#$%&'*+.^_`|~\w-]+$/
+const MODERATE_SIGNALS = new Set(['activeMime', 'mimeMismatch', 'httpDownload', 'downgrade', 'publicIpHost'])
 
 function checkedString(value, limit) {
   return typeof value === 'string' && value.length > 0 && value.length <= limit ? value : null
@@ -50,7 +51,7 @@ function readMime(value) {
   if (!MIME_TYPE.test(type)) return null
   if (type === 'application/octet-stream' || type === 'binary/octet-stream') return { type }
   const format = FORMATS_BY_MIME.get(type)
-  return format ? { type, format } : null
+  return format ? { type, format, active: ACTIVE_DOWNLOAD_KINDS.has(format) || MACRO_MIME_TYPES.has(type) } : null
 }
 
 function contradictsMime(file, mime) {
@@ -96,8 +97,7 @@ function riskLevel(kind, partial, signals) {
   const active = ACTIVE_DOWNLOAD_KINDS.has(kind)
   if (signals.includes('doubleExtension') || signals.includes('bidiFilename') ||
       (active && (signals.includes('mimeMismatch') || signals.includes('downgrade')))) return 'high'
-  if (active || signals.some(signal =>
-    ['mimeMismatch', 'httpDownload', 'downgrade', 'publicIpHost'].includes(signal))) return 'moderate'
+  if (active || signals.some(signal => MODERATE_SIGNALS.has(signal))) return 'moderate'
   return partial ? 'unavailable' : 'low'
 }
 
@@ -107,7 +107,9 @@ export function analyzeDownload(item) {
   const file = readFilename(item?.filename, signals)
   const kind = file?.kind ?? 'unknown'
   const mime = readMime(item?.mime)
+  // 확장자에서 판단할 수 없는 실행 가능 유형은 보고된 MIME 신호로만 표시한다.
   if (contradictsMime(file, mime)) signals.push('mimeMismatch')
+  else if (mime?.active && !ACTIVE_DOWNLOAD_KINDS.has(kind)) signals.push('activeMime')
   const source = readUrl(item?.url)
   const target = readUrl(item?.finalUrl)
   const originsChecked = inspectOrigins(source, target, signals)

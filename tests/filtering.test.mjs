@@ -135,7 +135,7 @@ test('concurrent requests settle in order without duplicate DNR updates', async 
 
 test('manifest declares packaged disabled filter sets and generated files are reproducible', () => {
   const manifest = JSON.parse(readFileSync(new URL('../src/manifest.json', import.meta.url)))
-  assert.equal(manifest.version, '0.4.1')
+  assert.equal(manifest.version, '0.4.2')
   assert.deepEqual(manifest.optional_permissions, ['downloads'])
   assert.deepEqual(manifest.permissions, ['activeTab', 'storage', 'declarativeNetRequest', 'scripting'])
   assert.deepEqual(manifest.declarative_net_request.rule_resources.map(({ id, enabled }) => [id, enabled]), [

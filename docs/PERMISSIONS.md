@@ -28,3 +28,7 @@ Manifest 권한과 CSP는 0.3.5 구성을 유지했다. Worker는 확장 ID 및 
 ## Phase 4.2 선택적 다운로드 권한
 
 `downloads`는 `optional_permissions`에 등록된다. 사용자가 보호 화면에서 활성화를 누를 때 팝업이 직접 권한을 요청한다. 승인과 기능 활성화는 별개로 확인한다. 기능을 끄면 설정을 먼저 끄고 권한 제거를 요청한다. 제거 실패 시 검사 기능은 꺼진 상태로 유지되며 현재 권한을 표시한다. 검사 버튼을 누를 때에만 최근 기록을 조회하고 전체 경로·URL·다운로드 ID·MIME 원문은 UI나 Storage에 전달하지 않는다. [권한 선언](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions) · [사용자 개인정보](https://developer.chrome.com/docs/extensions/develop/security-privacy/user-privacy)
+
+## Phase 4.3 비활성화 실패 복구
+
+선택적 다운로드 권한은 사용자가 활성화 버튼을 눌렀을 때 팝업에서 요청한다. 비활성화 요청은 Worker가 설정에 반영하고 권한 제거까지 수행한다. 제거 실패 또는 승인 중 팝업 종료로 권한만 남은 경우 보호 화면에서 기능이 꺼져 있음을 표시하며 남은 권한 제거를 다시 요청할 수 있다. 검사 결과의 저장 범위와 필수 권한·CSP는 동일하다.

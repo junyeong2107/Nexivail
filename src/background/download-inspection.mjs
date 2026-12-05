@@ -10,7 +10,7 @@ export function createDownloadInspection({ storage, permissions, getDownloads, c
   let running = false
   let writing = false
 
-  async function status() {
+  async function readStatus() {
     let enabled = false
     try {
       enabled = (await storage.get(DOWNLOAD_ENABLED_KEY))[DOWNLOAD_ENABLED_KEY] === true
@@ -21,15 +21,36 @@ export function createDownloadInspection({ storage, permissions, getDownloads, c
     }
   }
 
+  async function status() {
+    // 상태 응답이 늦어져도 이전 설정이나 권한을 현재 상태로 표시하지 않는다.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const started = revision
+      const result = await readStatus()
+      if (started === revision) return result
+    }
+    return { enabled: false, permission: 'unknown' }
+  }
+
   async function setEnabled(enabled) {
     if (typeof enabled !== 'boolean' || writing) throw TypeError('Invalid download preference change')
     writing = true
     revision++
     try {
-      if (!enabled || await permissions.contains(OPTIONAL_DOWNLOADS) === true) {
-        await storage.set({ [DOWNLOAD_ENABLED_KEY]: enabled })
+      if (enabled) {
+        if (await permissions.contains(OPTIONAL_DOWNLOADS) === true) {
+          await storage.set({ [DOWNLOAD_ENABLED_KEY]: true })
+        }
+        return await status()
       }
-      return await status()
+      // 팝업이 닫혀도 Worker가 비활성화 저장 뒤 권한 제거를 수행한다.
+      await storage.set({ [DOWNLOAD_ENABLED_KEY]: false })
+      try {
+        await permissions.remove(OPTIONAL_DOWNLOADS)
+      } catch {
+        // 제거가 실패했어도 사용자가 요청한 비활성 설정을 복구하지 않는다.
+      }
+      const current = await status()
+      return current.permission === 'missing' ? current : { ...current, removalFailed: true }
     } finally {
       writing = false
     }
@@ -42,11 +63,11 @@ export function createDownloadInspection({ storage, permissions, getDownloads, c
     const stable = () => started === revision && !writing
     async function stillAllowed() {
       if (!stable()) return false
-      const current = await status()
+      const current = await readStatus()
       return stable() && current.enabled && current.permission === 'granted'
     }
     try {
-      const current = await status()
+      const current = await readStatus()
       if (!stable()) return { status: 'changed' }
       if (current.permission === 'unknown') return { status: 'failed' }
       if (!current.enabled) return { status: 'disabled' }

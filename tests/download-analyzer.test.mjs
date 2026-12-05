@@ -53,6 +53,36 @@ test('invisible filename controls and strong MIME contradictions are visible wit
   assert.ok(!analyzeDownload({ ...sample, filename: 'setup.apk', mime: 'application/zip' }).signals.includes('mimeMismatch'))
 })
 
+test('active MIME remains a moderate local signal without an active filename extension', async () => {
+  const { analyzeDownload } = await import(source)
+  for (const [filename, mime, kind] of [
+    ['fixture.unknown', 'application/x-msdownload', 'other'],
+    ['fixture', 'text/javascript', 'other'],
+    [undefined, 'application/x-ms-regedit', 'unknown'],
+    ['fixture.docx', 'application/vnd.ms-word.document.macroenabled.12', 'document'],
+    ['fixture.xlsx', 'application/vnd.ms-excel.sheet.macroenabled.12', 'document'],
+    ['fixture.pptx', 'application/vnd.ms-powerpoint.presentation.macroenabled.12', 'document']
+  ]) {
+    const result = analyzeDownload({ ...sample, filename, mime })
+    assert.equal(result.kind, kind)
+    assert.equal(result.chrome, 'safe')
+    assert.deepEqual(result.signals, ['activeMime'], mime)
+    assert.equal(result.level, 'moderate', mime)
+    assert.equal(result.partial, filename === undefined)
+  }
+  for (const mime of ['application/octet-stream', 'text/plain', 'application/pdf', 'application/msword']) {
+    const result = analyzeDownload({ ...sample, filename: 'fixture.unknown', mime })
+    assert.equal(result.level, 'low', mime)
+    assert.deepEqual(result.signals, [], mime)
+  }
+  const mismatch = analyzeDownload({ ...sample, filename: 'fixture.pdf', mime: 'application/x-msdownload' })
+  assert.deepEqual(mismatch.signals, ['mimeMismatch'])
+  assert.equal(mismatch.level, 'moderate')
+  const executable = analyzeDownload({ ...sample, filename: 'fixture.exe', mime: 'application/x-msdownload' })
+  assert.deepEqual(executable.signals, ['executable'])
+  assert.equal(executable.level, 'moderate')
+})
+
 test('URL heuristics recognize scheme, IP and PSL boundaries using metadata only', async () => {
   const { analyzeDownload } = await import(source)
   const sameSite = analyzeDownload({ ...sample, url: 'https://shop.example.co.uk/a', finalUrl: 'https://cdn.example.co.uk/b' })

@@ -14,7 +14,7 @@ test('themes recover a malformed preference, persist locally, and roll back a fa
   const root = { documentElement: { dataset: {} }, querySelector: id => id === '#theme' ? select : status }
   globalThis.chrome = {
     i18n: { getMessage: key => key },
-    storage: { local: {
+    storage: { onChanged: { addListener() {} }, local: {
       async get(key) { assert.equal(key, THEME_KEY); return { [key]: value } },
       async set(data) {
         if (fails) throw Error('Synthetic Storage failure')
@@ -35,6 +35,27 @@ test('themes recover a malformed preference, persist locally, and roll back a fa
   assert.equal(select.value, 'dark')
   assert.equal(status.textContent, 'settingsError')
   assert.equal(select.disabled, false)
+})
+
+test('an open theme view follows storage changes even before its initial read returns', async t => {
+  const original = globalThis.chrome
+  t.after(() => { globalThis.chrome = original })
+  let storedThemeChanged
+  let finishReading
+  const select = { addEventListener() {} }
+  const root = { documentElement: { dataset: {} }, querySelector: id => id === '#theme' ? select : {} }
+  globalThis.chrome = { storage: {
+    onChanged: { addListener(listener) { storedThemeChanged = listener } },
+    local: { get: () => new Promise(resolve => { finishReading = resolve }) }
+  } }
+  const mounting = mountTheme(root)
+  storedThemeChanged?.({ [THEME_KEY]: { newValue: 'dark' } }, 'local')
+  finishReading({ [THEME_KEY]: 'light' })
+  await mounting
+  assert.equal(select.value, 'dark')
+  assert.equal(root.documentElement.dataset.theme, 'dark')
+  storedThemeChanged({ [THEME_KEY]: {} }, 'local')
+  assert.equal(select.value, 'system')
 })
 
 test('popup sections and packaged options and icon resources have localized labels and valid dimensions', async () => {

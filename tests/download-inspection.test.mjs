@@ -15,9 +15,22 @@ function fixture() {
   const inspection = createDownloadInspection({
     storage: {
       get: async () => ({ [DOWNLOAD_ENABLED_KEY]: state.enabled }),
-      set: async data => { state.writes.push(data); state.enabled = data[DOWNLOAD_ENABLED_KEY] }
+      set: async data => {
+        if (state.storageFails) throw Error('Synthetic private error')
+        if (state.writing) await state.writing.promise
+        state.writes.push(data)
+        state.enabled = data[DOWNLOAD_ENABLED_KEY]
+      }
     },
-    permissions: { contains: async () => state.granted },
+    permissions: {
+      contains: async () => state.permissionRead ? state.permissionRead.promise : state.granted,
+      remove: async () => {
+        assert.equal(state.enabled, false)
+        if (state.removalFails) return false
+        state.granted = false
+        return true
+      }
+    },
     getDownloads: () => ({ search: async query => {
       state.searches.push(query)
       return state.wait ? state.wait.promise : state.results
@@ -86,4 +99,69 @@ test('empty results and API errors use distinct fixed codes', async () => {
   assert.deepEqual(await inspection.inspect(), { status: 'empty', items: [] })
   state.results = null
   assert.deepEqual(await inspection.inspect(), { status: 'failed' })
+})
+
+test('disabling in the Worker removes the permission independently of the popup', async () => {
+  const { state, inspection } = fixture()
+  state.enabled = state.granted = true
+  assert.deepEqual(await inspection.setEnabled(false), { enabled: false, permission: 'missing' })
+  assert.equal((await inspection.inspect()).status, 'disabled')
+  assert.equal(state.searches.length, 0)
+})
+
+test('a failed permission removal keeps the feature off and can be retried', async () => {
+  const { state, inspection } = fixture()
+  state.enabled = state.granted = state.removalFails = true
+  assert.deepEqual(await inspection.setEnabled(false), {
+    enabled: false, permission: 'granted', removalFailed: true
+  })
+  assert.equal((await inspection.inspect()).status, 'disabled')
+  state.removalFails = false
+  assert.deepEqual(await inspection.setEnabled(false), { enabled: false, permission: 'missing' })
+  assert.equal(state.searches.length, 0)
+})
+
+test('a status read invalidated while waiting for permission cannot restore an old enabled state', async () => {
+  const { state, inspection } = fixture()
+  state.enabled = state.granted = true
+  const delayed = Promise.withResolvers()
+  state.permissionRead = delayed
+  const initial = inspection.status()
+  await new Promise(resolve => setImmediate(resolve))
+  state.enabled = state.granted = false
+  state.permissionRead = null
+  inspection.invalidate()
+  delayed.resolve(true)
+  assert.deepEqual(await initial, { enabled: false, permission: 'missing' })
+})
+
+test('approval without a successful preferences write does not authorize a scan', async () => {
+  const { state, inspection } = fixture()
+  state.granted = state.storageFails = true
+  await assert.rejects(inspection.setEnabled(true))
+  assert.deepEqual(await inspection.status(), { enabled: false, permission: 'granted' })
+  assert.deepEqual(await inspection.inspect(), { status: 'disabled' })
+  assert.equal(state.searches.length, 0)
+})
+
+test('overlapping toggles and revoke then regrant cannot release stale results', async () => {
+  const { state, inspection } = fixture()
+  state.enabled = state.granted = true
+  state.wait = Promise.withResolvers()
+  const scan = inspection.inspect()
+  await new Promise(resolve => setImmediate(resolve))
+  state.granted = false
+  inspection.invalidate()
+  state.granted = true
+  inspection.invalidate()
+  state.wait.resolve([item])
+  assert.deepEqual(await scan, { status: 'changed' })
+
+  state.writing = Promise.withResolvers()
+  const disable = inspection.setEnabled(false)
+  await assert.rejects(inspection.setEnabled(true))
+  assert.equal((await inspection.inspect()).status, 'busy')
+  state.writing.resolve()
+  assert.deepEqual(await disable, { enabled: false, permission: 'missing' })
+  assert.equal(state.searches.length, 1)
 })

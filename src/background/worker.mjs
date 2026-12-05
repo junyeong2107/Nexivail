@@ -31,15 +31,15 @@ const popupUrl = chrome.runtime.getURL('popup/index.html')
 const optionsUrl = chrome.runtime.getURL('options/index.html')
 const optionsMessages = new Set(['getEditorSettings', 'setDomainLists', 'setFilteringSettings'])
 const downloadMessages = new Set(['getDownloadStatus', 'setDownloadEnabled', 'inspectDownloads'])
-const downloadOutcome = state => ({
+const downloadOutcomes = {
   complete: 'success', empty: 'success', partial: 'partial', failed: 'failed'
-})[state]
+}
 const handlers = {
   getDownloadStatus: () => download.status(),
   setDownloadEnabled: message => download.setEnabled(message.value),
   inspectDownloads: recorded(null, async (_, observe, finish) => {
     const recordResult = result => {
-      const outcome = downloadOutcome(result.status)
+      const outcome = downloadOutcomes[result.status]
       if (outcome) observe(['download'], outcome)
     }
     const result = await download.inspect({ beforeDelivery: result => finish(() => recordResult(result)) })
@@ -126,9 +126,11 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       Object.hasOwn(changes, PROTECTION_AWAITING_LISTS_KEY)) void protection.settingsChanged()
   if (Object.hasOwn(changes, FILTERING_SETTINGS_KEY)) void filtering.settingsChanged()
 })
-chrome.permissions?.onRemoved?.addListener(({ permissions }) => {
+function invalidateDownloadPermission({ permissions }) {
   if (permissions?.includes('downloads')) download.invalidate()
-})
+}
+chrome.permissions?.onRemoved?.addListener(invalidateDownloadPermission)
+chrome.permissions?.onAdded?.addListener(invalidateDownloadPermission)
 function initialize(refreshFiltering = false) {
   void protection.initialize()
   if (refreshFiltering) void filtering.refresh()
