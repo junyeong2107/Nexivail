@@ -25,6 +25,9 @@ export function mountDownloads({ request, message }) {
   let scanning = false
   let statusGeneration = 0
   let scanGeneration = 0
+  let renderedState
+
+  const statusVisible = () => view === 'home' || view === 'protection'
 
   function renderStatus() {
     const permission = configuration?.permission
@@ -39,7 +42,10 @@ export function mountDownloads({ request, message }) {
     else if (!enabled && permission === 'granted') state = 'offGranted'
     else if (!enabled && permission === 'missing') state = 'off'
 
-    home.textContent = status.textContent = message(`downloadStatus_${state}`)
+    if (renderedState !== state) {
+      renderedState = state
+      home.textContent = status.textContent = message(`downloadStatus_${state}`)
+    }
     disable.textContent = message(enabled ? 'downloadDisable' : 'downloadReleaseAccess')
     enable.hidden = excluded || available || permission === 'unknown' || !configuration
     disable.hidden = excluded || (!enabled && permission !== 'granted')
@@ -50,23 +56,23 @@ export function mountDownloads({ request, message }) {
   }
 
   async function readStatus() {
-    if (excluded || change || (view !== 'home' && view !== 'protection')) {
-      renderStatus()
-      return
-    }
-    const generation = ++statusGeneration
+    if (!statusVisible() || change || loading) return
+    if (excluded) return renderStatus()
     loading = true
     renderStatus()
     try {
-      const result = await request('getDownloadStatus')
-      if (generation === statusGeneration) configuration = result
-    } catch {
-      if (generation === statusGeneration) configuration = undefined
-    } finally {
-      if (generation === statusGeneration) {
-        loading = false
-        renderStatus()
+      // 한 번에 한 조회만 진행한다. 이벤트로 폐기된 응답은 보이는 화면에서만 다시 확인한다.
+      while (statusVisible() && !change) {
+        const generation = statusGeneration
+        const result = await request('getDownloadStatus').catch(() => undefined)
+        if (generation === statusGeneration) {
+          configuration = result
+          break
+        }
       }
+    } finally {
+      loading = false
+      if (statusVisible()) renderStatus()
     }
   }
 
@@ -85,7 +91,6 @@ export function mountDownloads({ request, message }) {
 
   function beginChange(operation) {
     statusGeneration++
-    loading = false
     change = operation
     clearScan()
     showError()
@@ -128,7 +133,12 @@ export function mountDownloads({ request, message }) {
     }
   })
 
-  retry.addEventListener('click', () => readStatus())
+  function refreshStatus() {
+    statusGeneration++
+    configuration = undefined
+    return readStatus()
+  }
+  retry.addEventListener('click', refreshStatus)
 
   function renderScan(response) {
     const state = SCAN_STATES.has(response?.status) ? response.status : 'failed'
@@ -191,7 +201,7 @@ export function mountDownloads({ request, message }) {
 
   function refreshAfterChange() {
     clearScan()
-    void readStatus()
+    void refreshStatus()
   }
   function onPermissionChange(change) {
     if (change.permissions?.includes('downloads')) refreshAfterChange()
@@ -206,8 +216,10 @@ export function mountDownloads({ request, message }) {
     showView(next) {
       if (view === 'protection' && next !== 'protection') clearScan()
       view = next
-      void readStatus()
+      // 홈에는 확인된 요약만 재사용한다. 검사 제어가 있는 화면 진입 시에는 새로 확인한다.
+      if (next === 'protection' || (next === 'home' && !configuration)) void readStatus()
+      else if (next === 'home') renderStatus()
     },
-    refreshStatus: readStatus
+    refreshStatus
   }
 }

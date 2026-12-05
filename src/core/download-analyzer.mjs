@@ -84,13 +84,17 @@ function inspectOrigins(source, target, signals) {
     hostname === 'localhost' || hostname.endsWith('.localhost'))) signals.push('loopbackHost')
   if (!source || !target) return false
   if (source.origin === target.origin) return true
+  if (source.hostname === target.hostname) {
+    signals.push('originChanged')
+    return true
+  }
 
   // 등록 경계가 확인된 경우에만 사이트 간 이동으로 표시한다.
   const sourceSite = siteOf(source)
   const targetSite = siteOf(target)
   if (sourceSite && targetSite && sourceSite !== targetSite) signals.push('crossSiteRedirect')
   else signals.push('originChanged')
-  return source.hostname === target.hostname || Boolean(sourceSite && targetSite)
+  return Boolean(sourceSite && targetSite)
 }
 
 function riskLevel(kind, partial, signals) {
@@ -110,8 +114,10 @@ export function analyzeDownload(item) {
   // 확장자에서 판단할 수 없는 실행 가능 유형은 보고된 MIME 신호로만 표시한다.
   if (contradictsMime(file, mime)) signals.push('mimeMismatch')
   else if (mime?.active && !ACTIVE_DOWNLOAD_KINDS.has(kind)) signals.push('activeMime')
-  const source = readUrl(item?.url)
-  const target = readUrl(item?.finalUrl)
+  const { url, finalUrl } = item ?? {}
+  const source = readUrl(url)
+  // 한 항목에서 동일한 URL을 다시 정규화할 필요가 없다.
+  const target = url === finalUrl ? source : readUrl(finalUrl)
   const originsChecked = inspectOrigins(source, target, signals)
   const chrome = CHROME_DOWNLOAD_DANGER.get(checkedString(item?.danger, 48)) ?? 'unknown'
   // Chrome 경고와 파일 메타데이터에 기반한 의심 신호는 독립적으로 표시한다.

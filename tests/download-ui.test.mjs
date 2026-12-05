@@ -15,7 +15,7 @@ class Element {
   click() { return this.callbacks.click() }
 }
 
-const fixture = (initialState, operation) => {
+const fixture = (initialState, operation, readStatus = () => initialState) => {
   const elements = new Map()
   globalThis.document = {
     getElementById(id) {
@@ -32,11 +32,62 @@ const fixture = (initialState, operation) => {
   }
   const controller = mountDownloads({
     message: (key, value) => value === undefined ? key : key + ':' + value,
-    request: async (type, payload) => type === 'getDownloadStatus' ? initialState : operation(type, payload)
+    request: async (type, payload) => type === 'getDownloadStatus' ? readStatus() : operation(type, payload)
   })
   return { element, controller }
 }
 const tick = () => new Promise(resolve => setImmediate(resolve))
+
+test('Home reuses its summary; Protection and explicit refresh read current settings', async () => {
+  let reads = 0
+  const state = { enabled: false, permission: 'missing' }
+  const { controller, element } = fixture(state, () => assert.fail('Unexpected operation'), () => {
+    reads++
+    return { ...state }
+  })
+  controller.showView('home')
+  await tick()
+  controller.showView('settings')
+  controller.showView('home')
+  await tick()
+  assert.equal(reads, 1)
+  state.enabled = true
+  state.permission = 'granted'
+  controller.showView('protection')
+  await tick()
+  assert.equal(reads, 2)
+  assert.equal(element('download-state').textContent, 'downloadStatus_enabled')
+  await controller.refreshStatus()
+  assert.equal(reads, 3)
+})
+
+test('Rapid navigation shares a read; invalidation discards its result and checks only the latest state', async () => {
+  const replies = []
+  const { controller, element } = fixture(undefined, () => assert.fail('Unexpected operation'),
+    () => new Promise(resolve => replies.push(resolve)))
+  controller.showView('home')
+  controller.showView('protection')
+  controller.showView('home')
+  controller.showView('protection')
+  assert.equal(replies.length, 1)
+  chrome.permissions.onRemoved.dispatch({ permissions: ['downloads'] })
+  chrome.storage.onChanged.dispatch({ downloadEnabled: {} }, 'local')
+  assert.equal(replies.length, 1)
+  replies.shift()({ enabled: true, permission: 'granted' })
+  await tick()
+  assert.equal(element('download-inspect').disabled, true)
+  assert.equal(replies.length, 1)
+  replies.shift()({ enabled: false, permission: 'missing' })
+  await tick()
+  assert.equal(element('download-state').textContent, 'downloadStatus_off')
+  controller.showView('activity')
+  chrome.permissions.onAdded.dispatch({ permissions: ['downloads'] })
+  assert.equal(replies.length, 0)
+  controller.showView('home')
+  replies.shift()({ enabled: false, permission: 'granted' })
+  await tick()
+  assert.equal(element('home-downloads').textContent, 'downloadStatus_offGranted')
+})
 
 test('home reads status only and leaving Protection suppresses late rows', async () => {
   const calls = []
