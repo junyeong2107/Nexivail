@@ -1,6 +1,6 @@
 # Nexivail
 
-0.4.2는 다운로드 권한 제거와 팝업 전환 중의 검사 결과 표시를 안정화한다. 다운로드 검사를 끄면 Worker가 설정을 저장하고 권한 제거까지 수행한다. [Phase 4.3 통합 검증](docs/PHASE_4_3_REPORT.md)
+0.5.0은 기존 보호 기능을 유지하는 스토어 출시 후보다. 브라우저 검증과 정책 공개의 남은 조건은 체크리스트에 기록했다. [Phase 5.1 검증](docs/PHASE_5_1_REPORT.md) · [출시 체크리스트](docs/store/pre-release-checklist.md) · [개인정보처리방침 초안 한국어](docs/privacy-policy/ko.md) · [English privacy policy draft](docs/privacy-policy/en.md)
 
 0.4.1부터 보호 화면에서 선택적 다운로드 위험 검사를 켤 수 있다. 검사 버튼을 누르면 최근 24시간의 다운로드를 최대 10개 분석한다. 파일 형식과 URL 메타데이터에서 찾은 신호 및 Chrome이 제공한 경고를 별도로 표시한다. [Phase 4.2 검사 범위와 검증](docs/PHASE_4_2_REPORT.md)
 

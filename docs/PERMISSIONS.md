@@ -1,13 +1,14 @@
 # Chrome 권한과 데이터 처리
 
-| 권한 | 사용 목적 | 처리 범위 |
-| --- | --- | --- |
-| `activeTab` | 사용자가 요청한 활성 탭의 주소 검사 | 사용자가 확장을 실행한 탭에서 Chrome이 제공하는 주소를 메모리에서 검사한다. 팝업에는 호스트와 분석 결과만 표시한다. |
-| `scripting` | 명시적 개인정보 위험 검사 | 활성 탭의 최상위 프레임에서 로컬 함수로 양식 속성만 확인하고, 문서 확인용으로 DOM 접근이 없는 함수를 실행한다. 페이지 입력값은 접근 범위에 포함하지 않는다. |
-| `storage` | 프로필별 설정과 선택적 작업 기록 보존 | 표시 옵션, 보호 설정, 차단 호스트·예외를 `chrome.storage.local`에 보관한다. 활동 기록을 켜면 별도 키에 분 단위 시각, 작업 코드와 결과 코드만 보관한다. |
-| `declarativeNetRequest` | 사용자가 활성화한 HTTP·HTTPS 도메인 차단 및 광고·추적기 필터링 | Chrome이 정확 호스트의 요청과 선별된 제3자 광고·추적기 요청을 처리한다. Chrome 권한 경고는 **모든 페이지의 콘텐츠 차단**(영문 *Block content on any page*)이다. |
+| 권한 | 호출 및 시점 | 처리 데이터와 보존 | 권한 선택 근거 |
+| --- | --- | --- | --- |
+| `activeTab` | 팝업을 열거나 다시 검사할 때 [inspection.mjs](../src/background/inspection.mjs)의 `tabs.query` | 활성 탭의 주소는 메모리에서 검사한다. 팝업은 호스트와 분석 결과를 표시하며 방문 주소를 저장하지 않는다. | 사용자 동작으로 부여되는 일시적 권한이다. 지속적인 `tabs` 또는 전체 호스트 접근을 요구하지 않는다. |
+| `scripting` | 사용자가 개인정보 검사를 눌렀을 때 [privacy-inspection.mjs](../src/background/privacy-inspection.mjs)의 `executeScript` | 선택된 최상위 프레임에서 양식 속성과 필드 유형을 확인하고 문서를 재확인한다. 결과와 DOM 데이터는 저장하지 않는다. | CSS나 DNR로 구조 검사를 수행할 수 없다. `activeTab`과 함께 한 탭에서 요청 시에만 실행한다. |
+| `storage` | [settings.mjs](../src/storage/settings.mjs), [activity-store.mjs](../src/storage/activity-store.mjs), [theme.mjs](../src/ui/theme.mjs), [download-inspection.mjs](../src/background/download-inspection.mjs)에서 설정·검사·기록 동작에 따라 사용 | 로컬 보호 설정·차단 및 예외 호스트·테마·다운로드 활성화 여부를 보관한다. 옵트인 활동 기록에는 분 단위 시간, 작업·결과 코드와 관리 상태를 보관한다. | 재시작 후 유지가 필요하다. `storage.local`만 사용하며 동기화 및 용량 확대 권한을 요구하지 않는다. |
+| `declarativeNetRequest` | 설정 적용, 초기화 및 복구 때 [rule-manager.mjs](../src/background/rule-manager.mjs)와 [filtering-manager.mjs](../src/background/filtering-manager.mjs)가 규칙을 조회·갱신 | Chrome이 활성 규칙을 HTTP·HTTPS 요청과 대조하고 규칙 정의를 로컬로 관리한다. 요청별 이벤트와 차단 이력은 보존하지 않는다. | 프로필의 백그라운드 요청 보호에 필요하다. 디버그 이벤트, 요청 관찰 권한 또는 전체 호스트 권한을 요구하지 않는다. Chrome 권한 경고는 **모든 페이지의 콘텐츠 차단**이다. |
+| 선택적 `downloads` | [downloads.mjs](../src/ui/downloads.mjs)가 활성화 버튼에서 직접 권한을 요청한다. [download-inspection.mjs](../src/background/download-inspection.mjs)는 권한을 확인하고 검사 버튼 요청에만 `search`를 호출하며 비활성화 때 권한 제거를 요청한다. | 최근 24시간 최대 10개의 결과에서 시크릿 항목을 제외한다. 파일명·경로·URL·MIME·Chrome 위험 상태 등을 일시 처리한다. 검사 결과나 다운로드 원본을 저장하지 않는다. | 브라우저 다운로드 메타데이터 API에 필요한 최소 선언이다. 초기 설치 시 부여되지 않으며 `downloads.open`과 `downloads.shelf`는 사용하지 않는다. |
 
-차단에는 DNR `block`을 사용한다. 필터링 예외는 `allow`와 원본의 제한된 문서 예외에 한해 `allowAllRequests`를 사용한다. 상시 호스트 권한, `tabs`, `webRequest`, `webRequestBlocking`, `declarativeNetRequestFeedback`, `downloads`, `cookies`, `history`, `clipboardRead`, `debugger`, `unlimitedStorage`는 요구하지 않는다. [Chrome 권한 목록](https://developer.chrome.com/docs/extensions/reference/permissions-list) · [DNR 권한](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest#permissions)
+차단에는 DNR `block`을 사용한다. 필터링 예외는 `allow`와 원본의 제한된 문서 예외에 한해 `allowAllRequests`를 사용한다. 상시 호스트 권한, `tabs`, `webRequest`, `webRequestBlocking`, `declarativeNetRequestFeedback`, `cookies`, `history`, `clipboardRead`, `debugger`, `unlimitedStorage`는 요구하지 않는다. 표의 모든 처리 경로는 기기에서 동작하며 외부로 데이터를 전송하지 않는다. [Chrome 권한 목록](https://developer.chrome.com/docs/extensions/reference/permissions-list) · [DNR 권한](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest#permissions) · [최소 권한 정책](https://developer.chrome.com/docs/webstore/program-policies/permissions)
 
 확장은 요청별 이벤트를 수집하지 않는다. 저장·등록하는 데이터는 사용자가 제공한 호스트와 로컬 설정이다. 전체 방문 URL, 요청 헤더·본문, 쿠키, 인증 정보, 차단 이력과 차단 횟수는 수집하지 않는다. 런타임 서버와 외부 전송 경로가 없으며 기존 확장 페이지 CSP를 사용한다.
 
@@ -32,3 +33,7 @@ Manifest 권한과 CSP는 0.3.5 구성을 유지했다. Worker는 확장 ID 및 
 ## Phase 4.3 비활성화 실패 복구
 
 선택적 다운로드 권한은 사용자가 활성화 버튼을 눌렀을 때 팝업에서 요청한다. 비활성화 요청은 Worker가 설정에 반영하고 권한 제거까지 수행한다. 제거 실패 또는 승인 중 팝업 종료로 권한만 남은 경우 보호 화면에서 기능이 꺼져 있음을 표시하며 남은 권한 제거를 다시 요청할 수 있다. 검사 결과의 저장 범위와 필수 권한·CSP는 동일하다.
+
+## Phase 5.1 출시용 공개
+
+0.5.0의 필수 권한 네 개, 선택적 다운로드 권한, CSP 및 호스트 권한 구성은 0.4.2와 일치한다. [대시보드 입력 자료](store/privacy-disclosure.md)와 [실제 권한 검증 절차](store/pre-release-checklist.md)에 각각 공개 근거와 시험 상태를 기록했다.
