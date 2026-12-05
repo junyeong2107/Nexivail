@@ -210,7 +210,28 @@ test('download status, Chrome risk and activity labels are translated in both lo
     key.startsWith('download') || key === 'activityType_download').sort()
   assert.deepEqual(keys(en), keys(ko))
   for (const key of ['downloadScan_empty', 'downloadChrome_content', 'downloadLevel_low',
-    'downloadSignal_doubleExtension', 'downloadPermissionRemoveFailed', 'activityType_download']) {
+    'downloadSignal_doubleExtension', 'downloadPermissionRemoveFailed', 'activityType_download',
+    'downloadKind_model', 'downloadKind_serialized', 'downloadKind_checkpoint',
+    'downloadSignal_deserialization', 'downloadModelScope']) {
     assert.ok(en[key]?.message && ko[key]?.message, key)
   }
+})
+
+test('model rows display bounded scope and separate Chrome warning and deserialization caution', async () => {
+  const { controller, element } = fixture({ enabled: true, permission: 'granted' }, () => ({
+    status: 'complete', items: [
+      { kind: 'model', chrome: 'safe', level: 'low', signals: [], filename: 'private-name.gguf' },
+      { kind: 'checkpoint', chrome: 'content', level: 'moderate', signals: ['deserialization'] }
+    ]
+  }))
+  controller.showView('protection')
+  await tick()
+  await element('download-inspect').click()
+  const [model, checkpoint] = element('download-items').children
+  assert.equal(model.children[0].textContent, 'downloadKind_model')
+  assert.equal(model.children.at(-1).textContent, 'downloadModelScope')
+  assert.equal(checkpoint.children[0].textContent, 'downloadKind_checkpoint')
+  assert.equal(checkpoint.children[1].textContent, 'downloadChrome_content')
+  assert.equal(checkpoint.children[3].children[0].textContent, 'downloadSignal_deserialization')
+  assert.doesNotMatch(JSON.stringify(model), /private-name/)
 })

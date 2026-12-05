@@ -1,11 +1,13 @@
 const DOWNLOADS_PERMISSION = { permissions: ['downloads'] }
 const SCAN_STATES = new Set(['disabled', 'permission', 'failed', 'busy', 'changed', 'excluded', 'empty', 'partial', 'complete'])
-const FILE_KINDS = new Set(['executable', 'script', 'shortcut', 'macro', 'archive', 'document', 'other', 'unknown'])
+const FILE_KINDS = new Set(['executable', 'script', 'shortcut', 'macro', 'archive', 'document',
+  'model', 'serialized', 'checkpoint', 'other', 'unknown'])
 const CHROME_STATES = new Set(['file', 'url', 'content', 'uncommon', 'host', 'unwanted', 'accepted', 'safe', 'warning', 'pending', 'unknown'])
 const LEVELS = new Set(['high', 'moderate', 'low', 'unavailable'])
 const RESULT_STATES = new Set(['empty', 'partial', 'complete'])
 const SIGNALS = new Set(['executable', 'script', 'shortcut', 'macro', 'doubleExtension', 'bidiFilename',
-  'mimeMismatch', 'activeMime', 'httpDownload', 'publicIpHost', 'loopbackHost', 'crossSiteRedirect', 'downgrade', 'originChanged'])
+  'mimeMismatch', 'activeMime', 'httpDownload', 'publicIpHost', 'loopbackHost', 'crossSiteRedirect', 'downgrade', 'originChanged',
+  'deserialization'])
 
 export function mountDownloads({ request, message }) {
   const home = document.getElementById('home-downloads')
@@ -175,6 +177,12 @@ export function mountDownloads({ request, message }) {
         limit.className = 'hint'
         limit.textContent = message('downloadItemPartial')
         row.append(limit)
+      }
+      if (kind === 'model' || kind === 'serialized' || kind === 'checkpoint') {
+        const scope = document.createElement('p')
+        scope.className = 'hint'
+        scope.textContent = message('downloadModelScope')
+        row.append(scope)
       }
       results.append(row)
     }

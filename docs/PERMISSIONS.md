@@ -37,3 +37,5 @@ Manifest 권한과 CSP는 0.3.5 구성을 유지했다. Worker는 확장 ID 및 
 ## Phase 5.1 출시용 공개
 
 0.5.0의 필수 권한 네 개, 선택적 다운로드 권한, CSP 및 호스트 권한 구성은 0.4.2와 일치한다. [대시보드 입력 자료](store/privacy-disclosure.md)와 [실제 권한 검증 절차](store/pre-release-checklist.md)에 각각 공개 근거와 시험 상태를 기록했다.
+
+0.5.0의 AI 모델 파일 안내는 기존 검사에서 일시적으로 읽는 파일명 확장자를 사용한다. 선택 권한의 요청 시점, 검사 범위 및 저장·전송 정책이 같다. 팝업에는 분류와 안내 코드만 전달한다. [AI 모델 다운로드 정책](AI_MODEL_DOWNLOAD_SECURITY.md)

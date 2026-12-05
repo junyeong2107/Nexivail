@@ -25,7 +25,7 @@ English: Nexivail analyzes the current tab address on your device when you open 
 | 웹 방문 활동 / Web history | **예.** [활성 탭 검사](../../src/background/inspection.mjs)의 현재 URL, 파생 호스트와 등록 가능 도메인, 다운로드 검사에서 읽는 최초·최종 주소를 공개한다. 방문 목록을 읽는 `history` 권한과 URL 저장은 없다. |
 | 웹사이트 콘텐츠 / Website content | **예.** [양식 검사](../../src/content/privacy-inspector.mjs)가 DOM의 제한된 구조, 필드 유형, 전송 속성을 처리한다. 필드 값과 페이지 본문은 읽지 않는다. |
 | 사용자 활동 / User activity | **예.** 사용자가 활동 기록을 켠 경우에만 보호 설정 변경 및 검사 작업과 결과를 기록한다. 클릭 스트림, 키 입력, 스크롤 또는 네트워크 요청별 관찰은 없다. [활동 기록 관리자](../../src/background/activity-manager.mjs) · [로컬 저장 및 보존](../../src/storage/activity-store.mjs) |
-| 다운로드 정보 | **명시 공개.** [다운로드 검사](../../src/background/download-inspection.mjs)의 파일명·로컬 경로, URL, MIME, 완료 상태, Chrome 위험 코드와 범위 확인용 시각은 일시 처리한다. 별도 항목이 제공되면 표시한다. 파일 내용은 읽지 않는다. |
+| 다운로드 정보 | **명시 공개.** [다운로드 검사](../../src/background/download-inspection.mjs)의 파일명·로컬 경로, URL, MIME, 완료 상태, Chrome 위험 코드와 범위 확인용 시각은 일시 처리한다. 파일명 확장자는 AI 모델·직렬화 데이터·체크포인트 후보 안내에도 사용한다. 별도 항목이 제공되면 표시한다. 파일 내용은 읽지 않는다. |
 | 설정과 테마 | **명시 공개.** 차단·예외 호스트, 보호 옵션, 다운로드 활성 여부와 테마를 `storage.local`에 저장한다. 동기화와 외부 전달은 없다. [설정](../../src/storage/settings.mjs) · [테마](../../src/ui/theme.mjs) |
 | 개인 식별·인증 정보 | **직접 수집 항목 없음.** 확장이 식별자·비밀번호·토큰을 별도 필드로 수집하지 않는다. 주소나 다운로드 경로의 원본 문자열에는 식별 정보가 포함될 수 있다. 이 원본의 로컬 일시 접근을 정책에 공개한다. 현재 URL의 사용자 정보는 존재 여부를 판정하고 값은 반환하지 않는다. 실제 대시보드가 이러한 원본의 일시 접근을 해당 유형으로 정의하면 그 유형도 명시한다. |
 | 금융·결제, 건강, 개인 통신, 위치 | **전용 수집 없음.** 관련 API 또는 양식 입력값을 사용하지 않는다. IP 주소를 지리 위치로 변환하지 않는다. |

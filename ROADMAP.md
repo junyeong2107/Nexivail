@@ -17,6 +17,10 @@
 | 5.2 · 스토어 홍보 자료 | 등록 이미지 및 홍보 자료 | 예정 |
 | 6 · 수익화 검토 | 방문 정보 공유에 의존하지 않는 수익화 가능성 및 운영 비용 검토 | 예정 |
 
+### 0.5.0 추가 작업
+
+[AI 모델 다운로드 안내와 회귀 검증](docs/AI_MODEL_DOWNLOAD_SECURITY.md)을 먼저 적용했다. 2차 종합 최적화는 이 기능을 도입한 `feat: add lightweight AI model download risk awareness` 커밋에서 시작한다. 기준 해시는 `git log --all --grep='^feat: add lightweight AI model download risk awareness$' --format=%H`로 확인할 수 있다.
+
 ## 0.1.0 테스트 기록
 
 | 검증 | 결과 |

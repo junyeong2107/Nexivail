@@ -10,7 +10,7 @@ const MAX_URL_LENGTH = 8192
 const MAX_MIME_LENGTH = 256
 const INVISIBLE_FILENAME_CONTROL = /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/u
 const MIME_TYPE = /^[!#$%&'*+.^_`|~\w-]+\/[!#$%&'*+.^_`|~\w-]+$/
-const MODERATE_SIGNALS = new Set(['activeMime', 'mimeMismatch', 'httpDownload', 'downgrade', 'publicIpHost'])
+const MODERATE_SIGNALS = new Set(['activeMime', 'mimeMismatch', 'httpDownload', 'downgrade', 'publicIpHost', 'deserialization'])
 
 function checkedString(value, limit) {
   return typeof value === 'string' && value.length > 0 && value.length <= limit ? value : null
@@ -36,7 +36,9 @@ function readFilename(value, signals) {
     const precedingDot = basename.lastIndexOf('.', lastDot - 1)
     if (lastDot > 0 && precedingDot >= 0) {
       const precedingExtension = basename.slice(precedingDot + 1, lastDot).toLowerCase()
-      if (FORMATS_BY_EXTENSION.has(precedingExtension) || KINDS_BY_EXTENSION.get(precedingExtension) === 'archive') {
+      const precedingKind = KINDS_BY_EXTENSION.get(precedingExtension)
+      if (FORMATS_BY_EXTENSION.has(precedingExtension) || precedingKind === 'archive' ||
+          precedingKind === 'model' || precedingKind === 'serialized' || precedingKind === 'checkpoint') {
         signals.push('doubleExtension')
       }
     }
@@ -110,6 +112,7 @@ export function analyzeDownload(item) {
   const signals = []
   const file = readFilename(item?.filename, signals)
   const kind = file?.kind ?? 'unknown'
+  if (kind === 'serialized' || kind === 'checkpoint') signals.push('deserialization')
   const mime = readMime(item?.mime)
   // 확장자에서 판단할 수 없는 실행 가능 유형은 보고된 MIME 신호로만 표시한다.
   if (contradictsMime(file, mime)) signals.push('mimeMismatch')

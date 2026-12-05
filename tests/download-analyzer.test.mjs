@@ -8,6 +8,46 @@ const sample = {
   danger: 'safe', state: 'complete'
 }
 
+test('AI model candidates depend on the terminal extension and add no risk on their own', async () => {
+  const { analyzeDownload } = await import(source)
+  for (const filename of ['model.gguf', 'model.GGML', 'model.Q4_K_M.GgUf',
+    'model.v2-00001-of-00002.SaFeTeNsOrS', 'model.onnx']) {
+    assert.deepEqual(analyzeDownload({ ...sample, filename, mime: 'application/octet-stream' }),
+      { kind: 'model', chrome: 'safe', level: 'low', partial: false, signals: [] }, filename)
+  }
+  assert.equal(analyzeDownload({ ...sample, filename: 'model.bin' }).kind, 'other')
+})
+
+test('serialized files and uncertain checkpoints each report one deserialization caution', async () => {
+  const { analyzeDownload } = await import(source)
+  for (const [extension, kind] of [['pkl', 'serialized'], ['PICKLE', 'serialized'], ['pt', 'checkpoint'],
+    ['PtH', 'checkpoint'], ['ckpt', 'checkpoint']]) {
+    const mime = kind === 'checkpoint' ? 'application/zip' : 'application/octet-stream'
+    assert.deepEqual(analyzeDownload({ ...sample, filename: 'weights.' + extension, mime }),
+      { kind, chrome: 'safe', level: 'moderate', partial: false, signals: ['deserialization'] }, extension)
+  }
+  const mixed = analyzeDownload({ ...sample, filename: 'private-file.ckpt', mime: 'application/x-msdownload',
+    finalUrl: 'http://192.0.2.1/private-url', danger: 'content' })
+  assert.equal(mixed.chrome, 'content')
+  assert.deepEqual(mixed.signals, ['deserialization', 'mimeMismatch', 'httpDownload',
+    'downgrade', 'publicIpHost', 'crossSiteRedirect'])
+  assert.doesNotMatch(JSON.stringify(mixed), /private-|application\/x-msdownload|192\.0\.2\.1/)
+})
+
+test('model extensions before an executable suffix are disguises without a model classification', async () => {
+  const { analyzeDownload } = await import(source)
+  for (const filename of ['model.gguf.exe', 'model.safetensors.scr', 'model.ckpt.bat', 'model.onnx.js',
+    'model.pkl.cmd', 'model.gguf.lnk', 'model.GgUf.ExE. ', 'model\u202e.gguf.exe']) {
+    const result = analyzeDownload({ ...sample, filename, mime: 'application/octet-stream' })
+    assert.equal(result.level, 'high', filename)
+    assert.ok(result.signals.includes('doubleExtension'), filename)
+    assert.ok(!result.signals.includes('deserialization'), filename)
+    assert.equal(result.signals.includes('bidiFilename'), filename.includes('\u202e'))
+  }
+  const mismatch = analyzeDownload({ ...sample, filename: 'weights.safetensors', mime: 'image/png' })
+  assert.deepEqual(mismatch.signals, ['mimeMismatch'])
+})
+
 test('download classifications use the final basename extension and bounded disguise indicators', async () => {
   const { analyzeDownload } = await import(source)
   const kinds = {

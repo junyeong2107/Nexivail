@@ -3,7 +3,11 @@ const DOWNLOAD_EXTENSIONS = {
   script: 'bat cmd ps1 psm1 vbs vbe js jse wsf wsh hta sh',
   shortcut: 'lnk url reg',
   macro: 'docm xlsm pptm dotm xlam',
-  archive: 'iso img zip rar 7z tar gz'
+  archive: 'iso img zip rar 7z tar gz',
+  // 파일 확장자는 후보 유형 표시용이며 내부 저장 형식을 보증하지 않는다.
+  model: 'gguf ggml safetensors onnx',
+  serialized: 'pkl pickle',
+  checkpoint: 'pt pth ckpt'
 }
 export const KINDS_BY_EXTENSION = new Map(Object.entries(DOWNLOAD_EXTENSIONS).flatMap(([kind, extensions]) =>
   extensions.split(' ').map(extension => [extension, kind])))
@@ -70,7 +74,9 @@ export const FORMATS_BY_MIME = new Map(Object.entries(MIME_FORMATS).flatMap(([fo
 
 export const ZIP_CONTAINER_EXTENSIONS = new Set([
   'apk', 'msix', 'docx', 'dotx', 'docm', 'dotm', 'xlsx', 'xltx', 'xlsm', 'xlam',
-  'pptx', 'ppsx', 'pptm', 'odt', 'ods', 'odp'
+  'pptx', 'ppsx', 'pptm', 'odt', 'ods', 'odp',
+  // 일부 체크포인트는 ZIP 컨테이너를 사용한다. 역직렬화 주의는 별도로 표시한다.
+  'pt', 'pth', 'ckpt'
 ])
 
 // Chrome의 검사 결과는 별도 코드로 전달한다. 알 수 없는 새 상태를 안전으로 치환하지 않는다.
