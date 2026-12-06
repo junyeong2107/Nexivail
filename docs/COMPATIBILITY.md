@@ -44,4 +44,6 @@ Manifest V3와 최소 Chrome 123을 유지했다. 팝업은 386px 너비와 570p
 
 ## Phase 5.1 출시 후보
 
+최소 Chrome 123을 유지한다. 기록 대기 뒤 문서 식별자를 다시 확인하며 기존 로컬 스크립트 주입 경로를 사용한다. [Chrome 123·현재 Chrome 비교](PRIVACY_PERFORMANCE_AND_STABILITY_REPORT.md)
+
 0.5.0은 0.4.2의 MV3, 최소 Chrome 123, ES Modules, CSP와 권한을 유지한다. [출시 후보 검증 보고서](PHASE_5_1_REPORT.md)에는 실행한 시험을, [출시 체크리스트](store/pre-release-checklist.md)에는 툴바·권한 창·공개 사이트 및 장시간 시험의 상태와 재현 절차를 기록했다.

@@ -1,5 +1,7 @@
 # Nexivail Phase 2.5 메모리 검증
 
+0.5.0의 후속 개인정보 검사 및 장시간 시험 절차는 [개인정보 검사 성능 및 안정성 검증](PRIVACY_PERFORMANCE_AND_STABILITY_REPORT.md)을 참고한다.
+
 0.5.0에서 Worker·팝업·설정 페이지 힙을 분리해 반복 검사 전후를 확인한 결과는 [출시 전 최적화 보고서](PRE_RELEASE_OPTIMIZATION_REPORT.md)에 기록했다.
 
 모델 안내를 포함한 최신 0.5.0의 Node 분석기 힙과 Chrome 반복 검사는 [최종 종합 최적화](PRE_RELEASE_OPTIMIZATION_REPORT.md#최종-종합-최적화)를 참고한다. Node 힙과 브라우저의 Worker·팝업 JS 힙은 각각 별도의 지표다.

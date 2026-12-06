@@ -40,6 +40,8 @@ node -e "require('node:http').createServer((req,res)=>{if(req.url==='/file'){res
 
 ## 장시간 시험
 
+최신 개인정보 검사 빌드의 실제 짧은 세션과 `scans` 재현 절차는 [개인정보 검사 성능 및 안정성 검증](../PRIVACY_PERFORMANCE_AND_STABILITY_REPORT.md)의 장시간 절을 참고한다.
+
 다른 벤치마크와 동시에 실행하지 않는다. 기준 0.4.2를 별도 경로에 확보한 뒤 아래 명령에서 `NEX_PHASE31_SRC`를 바꾼다. Chrome 123 시험에는 공식 시험 바이너리 경로를 `NEX_PHASE31_OLD`에 지정하고, 현재 Chrome 시험에서는 해당 환경 변수를 비운다. 실행당 새 프로필을 쓰며 전원, 탭 수, 버전과 순서를 고정한다. 1·4·8시간은 각각 3600·14400·28800초다.
 
 ```powershell

@@ -243,12 +243,13 @@ test('every privacy result has Korean and English text, with no persistent conte
   assert.equal(manifest.content_scripts, undefined)
 })
 
-test('a completed scan is recorded once when tab changes during append, while the popup receives changed', async () => {
-  for (const trigger of ['tab', 'document']) {
+test('a completed scan is recorded once when the tab, window or document changes during append', async () => {
+  for (const trigger of ['tab', 'window', 'document']) {
     let active = 8
+    let windowId = 1
     let onUpdated
     const tabs = {
-      query: async () => [{ id: active, windowId: 1, url: 'https://shop.example.com/' }],
+      query: async () => [{ id: active, windowId, url: 'https://shop.example.com/' }],
       onUpdated: { addListener: fn => { onUpdated = fn }, removeListener: () => { onUpdated = undefined } }
     }
     let injections = 0
@@ -272,11 +273,27 @@ test('a completed scan is recorded once when tab changes during append, while th
     await reachedAppend
     assert.deepEqual(await inspect(), { status: 'busy' })
     if (trigger === 'tab') active = 9
+    else if (trigger === 'window') windowId = 2
     else onUpdated(8, { status: 'loading' })
     complete(true)
     assert.deepEqual(await operation, { status: 'changed' })
     assert.deepEqual(writes, [[{ type: 'privacy', outcome: 'success' }]])
-    assert.equal(injections, 2)
+    assert.equal(injections, trigger === 'document' ? 2 : 3)
     assert.equal(onUpdated, undefined)
   }
+})
+
+test('a same-URL document replacement during recording is rejected before the update event arrives', async () => {
+  const tabs = { query: async () => [{ id: 8, windowId: 1, url: 'https://shop.example.com/' }] }
+  let documentId = 'original'
+  let injections = 0
+  const inspect = createPrivacyInspection(tabs, { async executeScript({ func }) {
+    injections++
+    return [{ frameId: 0, documentId, result: func === collectPrivacy ? metadata : true }]
+  } })
+  const result = await inspect({ beforeDelivery: async () => {
+    documentId = 'replacement'
+  } })
+  assert.deepEqual(result, { status: 'changed' })
+  assert.equal(injections, 3)
 })

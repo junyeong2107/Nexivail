@@ -77,10 +77,14 @@ const handlers = {
       : undefined
   }),
   inspectPrivacy: recorded('privacy', async (_, observe, finish) => {
+    let deliveryStarted = false
     const result = await inspectPrivacy({
-      beforeDelivery: latest => finish(() => observe(['privacy'], privacyOutcome(latest())))
+      beforeDelivery: latest => {
+        deliveryStarted = true
+        return finish(() => observe(['privacy'], privacyOutcome(latest())))
+      }
     })
-    observe?.(['privacy'], privacyOutcome(result))
+    if (!deliveryStarted) observe(['privacy'], privacyOutcome(result))
     return result
   }),
   setHostSignals: message => settings.setHostSignals(message.value),

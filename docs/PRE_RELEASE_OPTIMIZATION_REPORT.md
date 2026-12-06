@@ -1,5 +1,7 @@
 # Nexivail 0.5.0 출시 전 집중 최적화
 
+개인정보 검사 지연의 구성 요소와 기록 저장 중 문서 교체 대응은 [개인정보 검사 성능 및 안정성 검증](PRIVACY_PERFORMANCE_AND_STABILITY_REPORT.md)에 기록했다.
+
 기준은 `984af787f74c3522f3e820a77cfa80aeb86103ef`다. 제품 버전은 0.5.0이다. 이번 작업은 Phase 5.1 추가 안정화 범위다.
 
 ## 재현과 변경

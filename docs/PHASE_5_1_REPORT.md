@@ -1,5 +1,7 @@
 # Phase 5.1 출시 전 검증 및 스토어 정책 검토
 
+0.5.0 개인정보 검사의 최종 문서 확인과 성능·유휴 시험은 [후속 검증 보고서](PRIVACY_PERFORMANCE_AND_STABILITY_REPORT.md)에 기록했다.
+
 후속 0.5.0 안정화에서 다운로드 상태 요청과 항목 내 동일 URL 처리를 최적화했다. 권한·CSP와 공개 자료의 데이터 처리 범위를 유지했다. 최신 ZIP 해시와 전후 시험은 별도 보고서에 있다. [출시 전 최적화 결과](PRE_RELEASE_OPTIMIZATION_REPORT.md)
 
 모델 안내 추가 이후 두 번째 최적화에서는 과도한 상태 재확인, 길이가 긴 파일명의 처리 및 안내 영역의 반복을 줄였다. [최종 종합 최적화](PRE_RELEASE_OPTIMIZATION_REPORT.md#최종-종합-최적화)

@@ -19,7 +19,9 @@ const downloadBaseline = '716487d'
 const snapshotHost = 'google.com.account-verify-security.long-customer-support-name.example.test'
 const q = JSON.stringify
 const closeTab = (browser, tab) => browser.call('Target.closeTarget', { targetId: tab.targetId })
-const hasDownloads = label => label === downloadBaseline || label === current
+const hasDownloads = label => label !== historical[0] && label !== historical[1]
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', windowsHide: true }).trim()
+const revision = ref => git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}')
 
 function archive(work, label) {
   const target = path.join(work, label)
@@ -44,7 +46,62 @@ function copyFixture(work, source, label, round, screenshot) {
     manifest.permissions.push('downloads')
   }
   fs.writeFileSync(manifestFile, q(manifest))
+  if (process.env.NEX_PHASE43_STAGES === '1') instrumentPrivacy(target)
   return target
+}
+
+// 런타임 파일은 건드리지 않고 격리 복사본에서만 계측한다.
+function instrumentPrivacy(root) {
+  const change = (file, edit) => {
+    const full = path.join(root, file)
+    fs.writeFileSync(full, edit(fs.readFileSync(full, 'utf8').replaceAll('\r\n', '\n')))
+  }
+  const replace = (source, from, to) => {
+    assert(source.includes(from), 'Unknown privacy profiling source shape: ' + from)
+    return source.replace(from, to)
+  }
+  const timer = `
+    const recordStage = (name, start) => {
+      const stages = globalThis.nexPrivacyStages ??= {}
+      ;(stages[name] ??= []).push(performance.now() - start)
+    }
+    const timeStage = async (name, read) => {
+      const start = performance.now()
+      try { return await read() } finally { recordStage(name, start) }
+    }
+  `
+  change('content/privacy-inspector.mjs', source => {
+    source = replace(source, "  const html =", "  const walkStart = performance.now()\n  const html =")
+    source = replace(source, "  const routes = new Map()", "  const routeStart = performance.now()\n  const routes = new Map()")
+    return replace(source, "return { forms:", "return { timing: [routeStart - walkStart, performance.now() - routeStart], forms:")
+  })
+  change('background/privacy-inspection.mjs', source => {
+    source = replace(source, "initial = await activeTab(tabs)", "initial = await timeStage('initialTab', () => activeTab(tabs))")
+    source = replace(source, "await scripting.executeScript({ ...injection, func: collectPrivacy })",
+      "await timeStage('collectIPC', () => scripting.executeScript({ ...injection, func: collectPrivacy }))")
+    source = replace(source, "      if (!scanned) return", `
+      if (scanned?.result?.timing) {
+        const [walk, routes] = scanned.result.timing
+        delete scanned.result.timing
+        const stages = globalThis.nexPrivacyStages ??= {}
+        ;(stages.walkAndControls ??= []).push(walk)
+        ;(stages.formRoutes ??= []).push(routes)
+      }
+      if (!scanned) return`)
+    let tab = 0
+    source = source.replaceAll('await activeTab(tabs)', () =>
+      "await timeStage('" + (tab++ === 0 ? 'confirmedTab' : 'finalTab') + "', () => activeTab(tabs))")
+    source = replace(source, 'await scripting.executeScript({ ...injection, func: () => true })',
+      "await timeStage('documentCheck', () => scripting.executeScript({ ...injection, func: () => true }))")
+    source = replace(source, '      const result = analyzePrivacy', '      const analyzeStart = performance.now()\n      const result = analyzePrivacy')
+    source = replace(source, '      if (beforeDelivery) {', "      recordStage('analyze', analyzeStart)\n      if (beforeDelivery) {")
+    source = replace(source, 'await beforeDelivery(() => changed ? { status:', "await timeStage('recordDelivery', () => beforeDelivery(() => changed ? { status:")
+    source = replace(source, "'changed' } : result)\n", "'changed' } : result))\n")
+    return timer + source
+  })
+  change('background/activity-manager.mjs', source => timer +
+    replace(replace(source, 'await store.begin()', "await timeStage('activityRead', () => store.begin())"),
+      'await store.append(generation, events)', "await timeStage('activityWrite', () => store.append(generation, events))"))
 }
 
 async function inBrowser(extension, run) {
@@ -109,40 +166,68 @@ async function capturePair(browser, id, origin, label) {
 async function main() {
   const mode = process.argv[2] ?? 'bench'
   const runs = Number(process.argv[3] ?? 3)
-  assert(['bench', 'before', 'after', 'mock'].includes(mode))
+  assert(['bench', 'privacy', 'before', 'after', 'mock'].includes(mode))
   assert(Number.isSafeInteger(runs) && runs >= 1 && runs <= 10)
+  const base = process.env.NEX_PHASE43_BASE
+  const comparison = process.env.NEX_PHASE43_COMPARE
+  const sourceOverride = process.env.NEX_PHASE43_SRC
+  assert(!comparison || (base && !sourceOverride), 'COMPARE requires BASE and cannot be combined with SRC')
+  assert(!base || (['bench', 'privacy'].includes(mode) && !process.env.NEX_PHASE43_ONLY), 'BASE selects a complete benchmark pair')
+  const activity = process.env.NEX_PHASE43_ACTIVITY ?? 'off'
+  assert(['off', 'on', 'both'].includes(activity))
+  const output = process.env.NEX_PHASE43_OUTPUT
+  if (output) fs.closeSync(fs.openSync(output, 'wx'))
+  const report = value => {
+    const line = q(value)
+    if (output) fs.appendFileSync(output, line + '\n')
+    console.log(line)
+  }
+  const head = revision('HEAD')
   const work = fs.mkdtempSync(path.join(tmp, prefix + 'run-'))
   const fixture = await startFixture({ privacy: true })
   try {
     const origin = 'http://localhost:' + fixture.address().port
-    const candidate = path.resolve(process.env.NEX_PHASE43_SRC ?? 'src')
+    const candidate = path.resolve(sourceOverride ?? 'src')
     if (mode === 'mock') {
-      console.log(q(await inBrowser(candidate, (browser, id) =>
-        packagedScenario(browser, id, origin, true, { closeBeforeRelease: true }))))
+      report(await inBrowser(candidate, (browser, id) =>
+        packagedScenario(browser, id, origin, true, { closeBeforeRelease: true })))
       return
     }
     if (mode === 'before' || mode === 'after') {
       const label = mode === 'before' ? downloadBaseline : current
       const source = label === current ? candidate : archive(work, label)
       const extension = copyFixture(work, source, label, 1, true)
-      console.log(q(await inBrowser(extension, (browser, id) => capturePair(browser, id, origin, label))))
+      report(await inBrowser(extension, (browser, id) => capturePair(browser, id, origin, label)))
       return
     }
-    const targets = historical.filter(label => !process.env.NEX_PHASE43_ONLY || process.env.NEX_PHASE43_ONLY === label)
-      .map(label => [label, archive(work, label)])
-    if (!process.env.NEX_PHASE43_ONLY || process.env.NEX_PHASE43_ONLY === current) targets.push([current, candidate])
+    const targets = base
+      ? [['base', revision(base)], [current, comparison ? revision(comparison) : null]]
+      : [...historical, current].filter(label => !process.env.NEX_PHASE43_ONLY || process.env.NEX_PHASE43_ONLY === label)
+        .map(label => [label, label === current ? null : revision(label)])
+    assert(targets.length, 'No matching benchmark target')
+    for (const target of targets) {
+      const [label, commit] = target
+      target.push(commit ? archive(work, commit) : candidate)
+    }
     for (let round = 1; round <= runs; round++) {
       let expectedUrl
       let expectedPrivacy
-      for (const [label, source] of targets) {
+      for (const [label, commit, source] of targets) {
+        const manifest = JSON.parse(fs.readFileSync(path.join(source, 'manifest.json'), 'utf8'))
         const extension = copyFixture(work, source, label, round, false)
-        const measured = await inBrowser(extension, (browser, id) => benchmark(browser, id, origin, label, round))
+        const measured = await inBrowser(extension, (browser, id) =>
+          benchmark(browser, id, origin, label, round, activity, mode))
         const { outcomes, ...summary } = measured
         expectedUrl ??= outcomes.url
         expectedPrivacy ??= outcomes.privacy
         assert.deepEqual(outcomes.url, expectedUrl)
         assert.deepEqual(outcomes.privacy, expectedPrivacy)
-        console.log(q({ label, round, ...summary, sameUrl: true, samePrivacy: true }))
+        report({ label, round, runs, commit: commit ?? (sourceOverride ? null : head),
+          source: commit ? 'commit archive' : source,
+          workingTree: !commit && !sourceOverride,
+          versionInManifest: manifest.version, activityMode: activity, mode, stages: process.env.NEX_PHASE43_STAGES === '1',
+          os: os.release(), arch: os.arch(), node: process.version,
+          ...summary, sameUrl: true, samePrivacy: true })
       }
     }
   } finally {
@@ -206,7 +291,7 @@ const hostEntries = (prefix, count, suffix = 'example.test') =>
   Array.from({ length: count }, (_, index) => prefix + index + '.' + suffix).join('\n')
 const asMeasure = ({ timeMs, bytes }) => ({ timeMs, bytes })
 
-async function benchmark(browser, id, origin, label, round) {
+async function benchmark(browser, id, origin, label, round, activityMode, mode) {
   const page = await browser.tab(origin)
   await until(() => browser.evaluate(page.sid, "document.title === 'Nexivail Phase 4.2 loopback'"))
   const popup = await openPopup(browser, id)
@@ -219,10 +304,14 @@ async function benchmark(browser, id, origin, label, round) {
   const ask = (type, value) => request(browser, popup, type, value)
   const compare = async (message, count) => {
     await reset()
+    const timed = message.type === 'inspectPrivacy' && process.env.NEX_PHASE43_STAGES === '1'
+    if (timed) await browser.evaluate(worker, 'globalThis.nexPrivacyStages = {}')
     const start = await cpuSnapshot(browser)
     const data = await measuredMessage(browser, popup, message, count)
     const processCpuSeconds = cpuDelta(start, await cpuSnapshot(browser))
-    return { metric: { ...asMeasure(data), counts: await counts(), processCpuSeconds }, last: data.last.data }
+    const stages = timed ? Object.fromEntries(Object.entries(await browser.evaluate(worker, 'globalThis.nexPrivacyStages'))
+      .map(([name, times]) => [name, summarize(times)])) : undefined
+    return { metric: { ...asMeasure(data), counts: await counts(), processCpuSeconds, stages }, last: data.last.data }
   }
   const overallStart = await cpuSnapshot(browser)
   const summary = { coldReadyMs: popup.coldReadyMs, startupHeap: await heap() }
@@ -245,15 +334,37 @@ async function benchmark(browser, id, origin, label, round) {
   await measuredMessage(browser, popup, urlMessage, 10)
   await measuredMessage(browser, popup, privacyMessage, 10)
   const url = await compare(urlMessage, 100)
+  if (activityMode === 'on') assert.equal((await ask('setActivityEnabled', true)).data.enabled, true)
   const privacy = await compare(privacyMessage, 100)
   assert.equal(url.last?.result?.hostname, 'localhost')
   assert.equal(url.last.result.status, 'ok')
   assert.equal(privacy.last?.status, 'complete')
   summary.url = url.metric
   summary.privacy = privacy.metric
+  if (activityMode === 'both') {
+    assert.equal((await ask('setActivityEnabled', true)).data.enabled, true)
+    summary.privacyRecorded = (await compare(privacyMessage, 100)).metric
+    assert.equal((await ask('setActivityEnabled', false)).data.enabled, false)
+  }
+  if (process.env.NEX_PHASE43_PRIVACY_SHAPES === '1') {
+    summary.privacyShapes = {}
+    for (const [name, fixture] of Object.entries({
+      elements: "for (let i=0;i<10100;i++) root.append(document.createElement('span'))",
+      formsAndControls: "for (let i=0;i<101;i++) { const f=document.createElement('form'); for(let j=0;j<11;j++){ const field=document.createElement('input'); field.name='fixture'; field.type='email'; f.append(field); } root.append(f); }",
+      textAndComments: "for (let i=0;i<20000;i++) root.append(document.createTextNode('test'),document.createComment('test'))"
+    })) {
+      await browser.evaluate(page.sid, "(() => { const root=document.createElement('div'); root.id='perf-fixture'; " +
+        fixture + "; document.body.append(root); return true })()")
+      const shape = await compare(privacyMessage, 20)
+      assert.equal(shape.last.status, name === 'textAndComments' ? 'complete' : 'partial')
+      summary.privacyShapes[name] = { ...shape.metric, result: shape.last }
+      await browser.evaluate(page.sid, "document.getElementById('perf-fixture').remove(); true")
+    }
+  }
   summary.commonHeap = await heap()
   summary.commonProcessCpuSeconds = cpuDelta(overallStart, await cpuSnapshot(browser))
   const outcomes = { url: { result: url.last.result, risk: url.last.risk }, privacy: privacy.last }
+  if (mode === 'privacy') return { ...summary, outcomes }
 
   await reset()
   const preferenceTimes = await browser.evaluate(popup.sid, '(' + cyclePreferences + ')()', 60000)

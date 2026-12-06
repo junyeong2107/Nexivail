@@ -7,11 +7,18 @@ const { spawn, execFileSync } = require('node:child_process')
 const { once } = require('node:events')
 const { setTimeout: delay } = require('node:timers/promises')
 
-const root = path.resolve(process.env.NEX_PHASE31_SRC ?? 'src')
+let root = path.resolve(process.env.NEX_PHASE31_SRC ?? 'src')
 const chrome123 = process.env.NEX_PHASE31_OLD
+const executable = process.env.NEX_PHASE35_CHROME ?? chrome123 ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const parent = path.resolve(os.tmpdir())
 const prefix = 'nexivail-phase35-profile-'
 const trial = process.env.NEX_PHASE35_STATE ?? 'off'
+const output = process.env.NEX_PHASE35_OUTPUT
+const report = result => {
+  const line = JSON.stringify(result)
+  if (output) fs.appendFileSync(output, line + '\n')
+  console.log(line)
+}
 
 async function until(check, timeout = 12000) {
   const deadline = performance.now() + timeout
@@ -40,7 +47,6 @@ class Browser {
     ]
     if (trial === 'uninstalled') args.push('--disable-extensions')
     else if (chrome123) args.push('--disable-extensions-except=' + root, '--load-extension=' + root)
-    const executable = chrome123 || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
     this.process = spawn(executable, [...args, 'about:blank'], { stdio: 'ignore', windowsHide: true })
     const started = once(this.process, 'spawn')
     this.stopped = once(this.process, 'exit')
@@ -139,7 +145,7 @@ async function idle(browser, popup, context, seconds, workload) {
       encoding: 'utf8', windowsHide: true
     }))
     const elapsed = performance.now() - start
-    console.log(JSON.stringify({ ...context, elapsed, worker: Boolean(await browser.worker()), processInfo, memory }))
+    report({ ...context, elapsed, worker: Boolean(await browser.worker()), processInfo, memory })
     remaining = seconds * 1000 - elapsed
   } while (remaining > 0)
 }
@@ -210,8 +216,8 @@ async function compare(browser, popup, send, context) {
     await browser.evaluate(worker, '(' + installProbe + ')()')
     const probe = await run({ inspect: 200, inspectPrivacy: 100 })
     const api = await browser.evaluate(worker, 'perfProbe')
-    console.log(JSON.stringify({ ...context, bulk, probe, api, workerHeap: await browser.heap(worker),
-      popupHeap: await browser.heap(popup.sid), pageHeap: await browser.heap(target.sid) }))
+    report({ ...context, bulk, probe, api, workerHeap: await browser.heap(worker),
+      popupHeap: await browser.heap(popup.sid), pageHeap: await browser.heap(target.sid) })
   } finally {
     server.close()
   }
@@ -220,24 +226,43 @@ async function compare(browser, popup, send, context) {
 async function main() {
   const mode = process.argv[2] ?? 'compare'
   if (!['compare', 'idle', 'repeat'].includes(mode)) throw Error('Use compare, idle, or repeat')
-  if (!['uninstalled', 'off', 'active', 'download-ready', 'repeated'].includes(trial) ||
+  if (!['uninstalled', 'off', 'active', 'download-ready', 'repeated', 'scans'].includes(trial) ||
       (mode !== 'idle' && trial !== 'off')) throw Error('NEX_PHASE35_STATE applies only to idle profiling')
   const seconds = Number(process.argv[3] ?? '33')
   if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > 28800) throw Error('Invalid duration')
+  const activity = process.env.NEX_PHASE35_ACTIVITY ?? 'off'
+  assert(['off', 'on'].includes(activity))
+  assert(activity === 'off' || trial === 'scans', 'Activity logging applies to the scan workload')
+  const requestedCommit = process.env.NEX_PHASE35_COMMIT
+  assert(!requestedCommit || !process.env.NEX_PHASE31_SRC, 'Choose a commit or a source path')
+  assert(trial !== 'scans' || process.env.NEX_PHASE31_SRC, 'Scans require an isolated source fixture')
+  if (output) fs.closeSync(fs.openSync(output, 'wx'))
   const profile = fs.mkdtempSync(path.join(parent, prefix))
   const browser = new Browser(profile)
+  let server
   try {
+    const commit = requestedCommit && execFileSync('git',
+      ['rev-parse', '--verify', '--end-of-options', requestedCommit + '^{commit}'], { encoding: 'utf8' }).trim()
+    if (commit && trial !== 'uninstalled') {
+      const archive = path.join(profile, 'source.tar')
+      execFileSync('git', ['archive', '-o', archive, commit, 'src'], { windowsHide: true })
+      execFileSync('tar.exe', ['-xf', archive, '-C', profile], { windowsHide: true })
+      root = path.join(profile, 'src')
+    }
+    const manifest = trial !== 'uninstalled' && JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'))
+    const environment = { commit: commit || null, source: manifest ? root : null, versionInManifest: manifest?.version ?? null,
+      mode, activity, seconds, executable, os: os.release(), arch: os.arch(), node: process.version }
     const start = performance.now()
     const version = await browser.launch()
     if (trial === 'uninstalled') {
-      await idle(browser, null, { browser: version, trial }, seconds)
+      await idle(browser, null, { ...environment, browser: version, trial }, seconds)
       return
     }
     const id = chrome123 ? new URL((await until(() => browser.worker())).url).hostname
       : (await browser.call('Extensions.loadUnpacked', { path: root })).id
     const popup = await browser.tab('chrome-extension://' + id + '/popup/index.html')
     await until(() => browser.evaluate(popup.sid, "document.querySelector('#refresh')?.disabled === false"))
-    const context = { browser: version, trial, ready: performance.now() - start }
+    const context = { ...environment, browser: version, trial, ready: performance.now() - start }
     const send = (type, value, target = popup) => browser.evaluate(target.sid,
       'chrome.runtime.sendMessage(' + JSON.stringify({ type, value }) + ')', 30000)
     if (mode === 'idle') {
@@ -248,19 +273,35 @@ async function main() {
           adBlockingEnabled: true, trackerBlockingEnabled: true, exceptions: ''
         })).data.state, 'ready')
       }
-      if (trial === 'download-ready') {
-        const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'))
+      if (trial === 'download-ready' || trial === 'scans') {
         assert(manifest.permissions.includes('downloads'), 'Use a disposable native Downloads fixture')
         const response = await send('setDownloadEnabled', true)
         assert.equal(response.data?.permission, 'granted')
         assert.equal(response.data.enabled, true)
       }
+      let page
+      if (trial === 'scans') {
+        assert.deepEqual(manifest.host_permissions, ['http://localhost/*'], 'Limit host access to the loopback fixture')
+        assert.equal((await send('setActivityEnabled', activity === 'on')).data.enabled, activity === 'on')
+        server = http.createServer((_, response) => {
+          response.setHeader('Content-Type', 'text/html; charset=utf-8')
+          response.end('<!doctype html><form method="post"><input type="password" name="fixture"></form>')
+        }).listen(0, '127.0.0.1')
+        await once(server, 'listening')
+        page = await browser.tab('http://localhost:' + server.address().port)
+      }
       // 반복 시험도 각 표본 사이에 문서를 닫아 상시 열린 팝업의 비용과 구분한다.
-      const workload = trial === 'repeated' ? async () => {
+      const workload = trial === 'repeated' || trial === 'scans' ? async () => {
         const target = await browser.tab('chrome-extension://' + id + '/popup/index.html')
         try {
           await until(() => browser.evaluate(target.sid, "document.querySelector('#refresh')?.disabled === false"))
-          for (let i = 0; i < 20; i++) assert((await send('inspect', undefined, target)).ok)
+          if (page) await browser.call('Page.bringToFront', {}, page.sid)
+          for (let i = 0; i < 20; i++) {
+            if (page) {
+              assert.equal((await send('inspectPrivacy', undefined, target)).data.status, 'complete')
+              assert(['complete', 'empty'].includes((await send('inspectDownloads', undefined, target)).data.status))
+            } else assert((await send('inspect', undefined, target)).ok)
+          }
         } finally {
           await browser.call('Target.closeTarget', { targetId: target.targetId })
         }
@@ -282,10 +323,11 @@ async function main() {
       const rules = await browser.evaluate(worker, 'chrome.declarativeNetRequest.getDynamicRules()')
       assert.equal(rules.length, 1)
       assert(rules[0].condition.regexFilter.includes('host999'))
-      console.log(JSON.stringify({ ...context, listChanges: 1000, elapsed, initialWorkerHeap,
-        finalWorkerHeap: await browser.heap(worker), popupHeap: await browser.heap(popup.sid) }))
+      report({ ...context, listChanges: 1000, elapsed, initialWorkerHeap,
+        finalWorkerHeap: await browser.heap(worker), popupHeap: await browser.heap(popup.sid) })
     }
   } finally {
+    server?.close()
     await browser.close()
     // 이번 실행이 생성한 프로필 경로에 한해 정리한다.
     if (path.dirname(path.resolve(profile)) === parent && path.basename(profile).startsWith(prefix)) {

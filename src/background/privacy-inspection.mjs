@@ -37,14 +37,18 @@ export function createPrivacyInspection(tabs, scripting) {
       if (!scanned) return { status: 'failed' }
       // 같은 URL로 문서를 교체한 경우도 식별자로 거른다. 확인 주입은 DOM을 읽지 않는다.
       if (changed) return { status: 'changed' }
-      const confirmed = mainFrame(await scripting.executeScript({ ...injection, func: () => true }))
-      if (!confirmed || confirmed.result !== true || confirmed.documentId !== scanned.documentId ||
-          !sameTab(initial, await activeTab(tabs)) || changed) return { status: 'changed' }
+      const confirmsDocument = async () => {
+        const frame = mainFrame(await scripting.executeScript({ ...injection, func: () => true }))
+        return frame?.result === true && frame.documentId === scanned.documentId
+      }
+      if (!await confirmsDocument() || !sameTab(initial, await activeTab(tabs)) || changed) return { status: 'changed' }
       const result = analyzePrivacy({ hostname: page.hostname, scheme: page.url.protocol.slice(0, -1) }, scanned.result)
       // 기록 저장을 기다리는 동안에도 탐색·종료를 감시하고 응답 직전에 활성 탭을 다시 확인한다.
       if (beforeDelivery) {
         await beforeDelivery(() => changed ? { status: 'changed' } : result)
-        if (!changed && !sameTab(initial, await activeTab(tabs))) changed = true
+        // 같은 주소로 바뀐 문서의 이벤트가 늦어도 검사 결과를 전달하지 않는다.
+        if (!changed && (!await confirmsDocument().catch(() => false) ||
+            !sameTab(initial, await activeTab(tabs)))) changed = true
       }
       return changed ? { status: 'changed' } : result
     } catch {
