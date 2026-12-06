@@ -1,6 +1,6 @@
 # Nexivail Privacy Policy
 
-**To be confirmed before publication** — operator name, privacy contact email or contact page, public policy URL, and actual effective date. This is the draft policy for the 0.5.0 release candidate.
+**To be confirmed before publication** — operator name, privacy contact email or contact page, public policy URL, and actual effective date. This is the draft policy for the 0.5.1 release candidate.
 
 ## Scope and purpose
 

@@ -1,6 +1,6 @@
 # Nexivail
 
-0.5.0은 기존 보호 기능을 유지하는 스토어 출시 후보다. 다운로드 상태의 중복 조회와 검사 내 동일 주소 처리를 줄였다. [출시 전 최적화](docs/PRE_RELEASE_OPTIMIZATION_REPORT.md) · [Phase 5.1 검증](docs/PHASE_5_1_REPORT.md) · [출시 체크리스트](docs/store/pre-release-checklist.md) · [개인정보처리방침 초안 한국어](docs/privacy-policy/ko.md) · [English privacy policy draft](docs/privacy-policy/en.md)
+0.5.1은 기존 보호 기능을 유지하는 Chrome 웹 스토어 등록 후보다. [한국어 등록 문안](docs/store/listing-ko.md) · [English listing](docs/store/listing-en.md) · [등록 자료 및 ZIP 검증](docs/store/PHASE_5_2_REPORT.md) · [출시 체크리스트](docs/store/pre-release-checklist.md) · [한국어 개인정보처리방침 초안](docs/store/public-policy/ko.html) · [English privacy policy draft](docs/store/public-policy/en.html)
 
 0.4.1부터 보호 화면에서 선택적 다운로드 위험 검사를 켤 수 있다. 검사 버튼을 누르면 최근 24시간의 다운로드를 최대 10개 분석한다. 파일 형식과 URL 메타데이터에서 찾은 신호 및 Chrome이 제공한 경고를 별도로 표시한다. [Phase 4.2 검사 범위와 검증](docs/PHASE_4_2_REPORT.md)
 
@@ -8,7 +8,7 @@
 
 0.4.0의 팝업은 홈, 보호, 활동, 설정 네 화면으로 구성된다. 홈에서 현재 페이지의 연결과 위험 신호를 확인하고 보호 화면에서 차단과 개인정보 검사를 관리한다. 설정에서 별도 Chrome 설정 페이지를 열어 긴 목록을 편집할 수 있다. [Phase 4.1 화면과 검증 결과](docs/PHASE_4_1_REPORT.md)
 
-Nexivail은 현재 탭 주소를 검사하고 사용자가 선택한 호스트의 HTTP·HTTPS 요청을 차단하는 Chrome Manifest V3 확장 프로그램이다. 선택 설정으로 일부 제3자 광고·추적기 요청도 차단한다. 팝업에는 요청 기반 개인정보 위험 검사와 선택형 보호 활동 기록이 있다. 실제 개인정보 전송 감시와 다운로드 검사는 후속 범위다. 검사 결과와 설정은 Chrome의 한국어 또는 영어 UI 언어에 맞춰 표시한다.
+Nexivail은 현재 탭 주소를 검사하고 사용자가 선택한 호스트의 HTTP·HTTPS 요청을 차단하는 Chrome Manifest V3 확장 프로그램이다. 선택 설정으로 일부 제3자 광고·추적기 요청도 차단한다. 팝업에는 요청 기반 개인정보 위험 검사와 다운로드 메타데이터 검사, 선택형 보호 활동 기록이 있다. 검사 결과와 설정은 Chrome의 한국어 또는 영어 UI 언어에 맞춰 표시한다.
 
 ## IntelliJ IDEA에서 열고 Chrome에 설치하기
 

@@ -1,6 +1,8 @@
 # Chrome 웹 스토어 개인정보 보호 입력 자료
 
-2026-12-06 KST 기준으로 검토한 0.5.0 제출 초안이다. 대시보드에 로그인하거나 입력·인증하지 않았다. 현재 입력 화면의 항목명과 질문은 제출 전에 확인한다. 공개 정책 주소·운영자·문의처·시행일은 출시 책임자가 확정한다. [개인정보 항목 작성 안내](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy) · [데이터 공개 요건](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements)
+2026-12-06 KST 기준으로 검토한 0.5.1 제출 초안이다. 제출 전에 실제 대시보드의 항목명과 질문을 확인한다. 공개 정책 주소·운영자·문의처·시행일은 출시 책임자가 확정한다. [개인정보 항목 작성 안내](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy) · [데이터 공개 요건](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements)
+
+공개용 정적 정책 초안은 [한국어](public-policy/ko.html)와 [영어](public-policy/en.html)로 제공한다. 0.5.1의 데이터 처리 범위는 0.5.0과 동일하다. 독립 공개 위치에서 로그인 없이 두 정책과 [라이선스 자료](public-policy/licenses.html)에 접근할 수 있는지는 배포 승인 뒤 확인한다.
 
 ## 단일 목적 입력문
 

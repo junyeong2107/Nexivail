@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nexivail Privacy Policy</title>
+<style>:root{color-scheme:light dark;font:17px/1.65 system-ui,sans-serif}body{margin:0;background:light-dark(#f3f6fb,#102039);color:light-dark(#1c2d47,#e7eefb)}main{max-width:820px;margin:auto;padding:3rem 1.25rem 4rem}nav{display:flex;gap:1rem;flex-wrap:wrap}h1,h2{line-height:1.22}a{color:light-dark(#1858a3,#98c6ff)}.draft{padding:.75rem 1rem;background:light-dark(#fff1d4,#463719);border-inline-start:4px solid #d99212}li{margin:.65rem 0}</style>
+<main>
+<nav aria-label="Language and licenses"><a href="ko.html" lang="ko">한국어</a><a href="en.html" lang="en">English</a><a href="licenses.html">Licenses</a></nav>
+<h1>Nexivail Privacy Policy</h1>
+<p class="draft"><strong>To be confirmed before publication</strong> — operator name, privacy contact email or contact page, public policy URL, and actual effective date. This is the draft policy for the 0.5.1 release candidate.</p>
+<h2>Scope and purpose</h2>
+<p>This policy applies to Nexivail, a Chrome extension. Nexivail processes information on the device to help users identify security and privacy risk signals while browsing and apply local protection rules they choose.</p>
+<h2>Information processed</h2>
+<ul><li><strong>Current page</strong> — When you open the popup or recheck the URL, Nexivail briefly reads the current tab address to analyze its structure, hostname, registrable domain, and possible phishing signals. The popup displays the hostname and results. Nexivail does not store full addresses or browsing history.</li>
+<li><strong>Privacy risk inspection</strong> — When you click the inspection button, Nexivail checks limited form structure, field types, and submission attributes in the current top-level document. It uses details such as submission method, protocol, and normalized destination hostname to determine risk signals. It does not read field values, passwords, cookies, authentication tokens, site storage, or request headers or bodies. Form inspection results are not stored.</li>
+<li><strong>Local request protection</strong> — Chrome matches requests against blocking rules and exceptions users have enabled. Nexivail does not record per-request events, blocking history, or block counts.</li>
+<li><strong>Download inspection</strong> — Chrome requests optional downloads permission when you turn on the feature. Clicking the inspection button queries up to ten downloads from the last 24 hours. Incognito entries are excluded from the results returned by Chrome. Nexivail temporarily processes names and local paths, original and final addresses, MIME type, state, Chrome danger codes, and time needed to validate the lookup window. It does not open file contents. It does not store raw metadata or individual inspection results and displays only limited results such as file categories and risk signals.
+  Filename extensions also provide guidance on possible AI models, serialized data, and checkpoints. Nexivail does not verify the actual model format, malware in the file, chat templates, or model integrity.</li></ul>
+<h2>Local storage and retention</h2>
+<p>Protection preferences, blocked and allowed hostnames, ad and tracker site exceptions, display preferences, theme, and download inspection preferences are kept in the Chrome profile's local extension storage. Chrome also retains applied dynamic rules in that profile.</p>
+<p>Activity logging is off by default. If you enable it, the extension stores only minute-level timestamps, operation and result codes, and internal state needed to manage the log. The log excludes visited hostnames, filenames, original addresses, and inspection details. The limits are 200 entries, seven days, and 32 KiB. Expired entries are pruned during a log read or when saving new records, so physical deletion may be delayed while the extension is idle.</p>
+<h2>Deletion and permission withdrawal</h2>
+<p>Use the Activity view to clear all entries or turn logging off to delete existing entries. You can clear lists in Settings and save the changes. Turning off download inspection in the Protection view requests revocation of the downloads permission. If revocation fails, you can retry it there. Removing the extension from Chrome removes its settings, local activity log, and rules for that profile. Chrome's own download history is managed separately.</p>
+<h2>Transfers, advertising, and Limited Use</h2>
+<p>Nexivail does not transmit processed information to a server, sell it, share it, or provide remote developer access to it. It does not use technology to serve ads or track users. User-selected ad and tracker blocking uses Chrome's local rules.</p>
+<p>Nexivail uses information received from Chrome APIs only for the purposes and within the scope disclosed above and handles it in accordance with the Chrome Web Store User Data Policy, including Limited Use. <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">Chrome Web Store Limited Use</a></p>
+<h2>Changes and contact</h2>
+<p>When the policy changes, the published policy and effective date will be updated. Material changes to data practices will be disclosed before they apply. Privacy inquiries should go to the official contact listed at the top of this policy before release.</p>
+</main>
+</html>
