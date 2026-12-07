@@ -17,6 +17,8 @@
 | 5.2 · 스토어 등록 준비 | 0.5.1 등록 문안, 한·영 이미지, 정적 정책과 재현 가능한 라이선스 자료, 배포 ZIP 검증 | [등록 자료 보완과 로컬 검증](docs/store/FINAL_RELEASE_VERIFICATION_REPORT.md) · [출시 승인 조건 미충족](docs/store/pre-release-checklist.md) |
 | 6 · 수익화 검토 | 방문 정보 공유에 의존하지 않는 수익화 가능성 및 운영 비용 검토 | 예정 |
 
+Phase 5.2.1의 [확장성 검토](docs/architecture/EXTENSIBILITY_REPORT.md)는 현재 모듈 경계와 백엔드·DB·API·수익화 후보를 문서화한다. 런타임 도입과 출시 승인은 별도 검토 대상이다.
+
 ### 0.5.0 추가 작업
 
 [개인정보 검사 최종 안정화](docs/PRIVACY_PERFORMANCE_AND_STABILITY_REPORT.md)에서 활동 기록 대기 중 같은 URL의 문서 교체를 확인하는 절차와 재현 가능한 성능 스크립트를 추가했다.
