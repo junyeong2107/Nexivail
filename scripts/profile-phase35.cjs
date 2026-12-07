@@ -14,6 +14,7 @@ const parent = path.resolve(os.tmpdir())
 const prefix = 'nexivail-phase35-profile-'
 const trial = process.env.NEX_PHASE35_STATE ?? 'off'
 const output = process.env.NEX_PHASE35_OUTPUT
+const stopFile = process.env.NEX_PHASE35_STOP_FILE
 const report = result => {
   const line = JSON.stringify(result)
   if (output) fs.appendFileSync(output, line + '\n')
@@ -81,7 +82,6 @@ class Browser {
         this.requests.delete(id)
         reject(Error('Timed out: ' + method))
       }, timeout)
-      timer.unref()
       this.requests.set(id, { resolve, reject, timer })
       this.socket.send(JSON.stringify({ id, method, params, sessionId }))
     })
@@ -131,10 +131,22 @@ class Browser {
 
 async function idle(browser, popup, context, seconds, workload) {
   if (popup) await browser.call('Target.closeTarget', { targetId: popup.targetId })
+  context = { ...context, startedAt: new Date().toISOString() }
+  report({ ...context, event: 'start', elapsed: 0 })
   const start = performance.now()
+  const milestones = [3600, 14400, 28800].filter(point => point <= seconds)
+  let previousProcesses = new Map()
+  let previousElapsed = 0
+  let previousWall = Date.now()
+  const stopped = () => stopFile && fs.existsSync(stopFile)
   let remaining = seconds * 1000
   do {
     await delay(Math.min(30000, remaining))
+    if (stopped()) {
+      report({ ...context, event: 'stopped', reason: 'stop-marker',
+        sampledAt: new Date().toISOString(), elapsed: performance.now() - start })
+      return false
+    }
     await workload?.()
     // 브라우저 수준의 프로세스 정보만 조회해 Worker의 자연 종료를 방해하지 않는다.
     const { processInfo } = await browser.call('SystemInfo.getProcessInfo')
@@ -145,9 +157,34 @@ async function idle(browser, popup, context, seconds, workload) {
       encoding: 'utf8', windowsHide: true
     }))
     const elapsed = performance.now() - start
-    report({ ...context, elapsed, worker: Boolean(await browser.worker()), processInfo, memory })
+    const wall = Date.now()
+    const intervalSeconds = (wall - previousWall) / 1000
+    let intervalCpuSeconds = 0
+    for (const { id, cpuTime } of processInfo) {
+      if (previousProcesses.has(id)) intervalCpuSeconds += Math.max(0, cpuTime - previousProcesses.get(id))
+    }
+    const renderers = new Set(processInfo.filter(item => item.type === 'renderer').map(item => item.id))
+    const sums = { chromePrivateBytes: 0, rendererWorkingSetBytes: 0 }
+    for (const process of memory) {
+      sums.chromePrivateBytes += process.PrivateMemorySize64
+      if (renderers.has(process.Id)) sums.rendererWorkingSetBytes += process.WorkingSet64
+    }
+    const sample = { ...context, sampledAt: new Date(wall).toISOString(), elapsed,
+      worker: Boolean(await browser.worker()), processInfo, memory, ...sums,
+      intervalSeconds, intervalCpuSeconds: previousElapsed ? intervalCpuSeconds : null,
+      liveCpuSeconds: processInfo.reduce((sum, item) => sum + item.cpuTime, 0) }
+    for (const point of milestones) {
+      if (previousElapsed < point * 1000 && elapsed >= point * 1000) {
+        report({ ...sample, event: 'checkpoint', targetSeconds: point })
+      }
+    }
+    report({ ...sample, event: elapsed >= seconds * 1000 ? 'complete' : 'sample' })
+    previousProcesses = new Map(processInfo.map(item => [item.id, item.cpuTime]))
+    previousElapsed = elapsed
+    previousWall = wall
     remaining = seconds * 1000 - elapsed
   } while (remaining > 0)
+  return true
 }
 
 function runInspections(counts) {
@@ -251,6 +288,7 @@ async function main() {
     }
     const manifest = trial !== 'uninstalled' && JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'))
     const environment = { commit: commit || null, source: manifest ? root : null, versionInManifest: manifest?.version ?? null,
+      profile, fixture: trial === 'download-ready' || trial === 'scans',
       mode, activity, seconds, executable, os: os.release(), arch: os.arch(), node: process.version }
     const start = performance.now()
     const version = await browser.launch()
@@ -262,7 +300,9 @@ async function main() {
       : (await browser.call('Extensions.loadUnpacked', { path: root })).id
     const popup = await browser.tab('chrome-extension://' + id + '/popup/index.html')
     await until(() => browser.evaluate(popup.sid, "document.querySelector('#refresh')?.disabled === false"))
-    const context = { ...environment, browser: version, trial, ready: performance.now() - start }
+    const context = { ...environment, browser: version, trial, ready: performance.now() - start,
+      profilerPid: process.pid, browserPid: browser.process.pid,
+      zipSha256: process.env.NEX_PHASE35_ZIP_SHA256 ?? null }
     const send = (type, value, target = popup) => browser.evaluate(target.sid,
       'chrome.runtime.sendMessage(' + JSON.stringify({ type, value }) + ')', 30000)
     if (mode === 'idle') {
@@ -306,7 +346,20 @@ async function main() {
           await browser.call('Target.closeTarget', { targetId: target.targetId })
         }
       } : undefined
-      await idle(browser, popup, context, seconds, workload)
+      const complete = await idle(browser, popup, context, seconds, workload)
+      if (complete && trial === 'active') {
+        const target = await browser.tab('chrome-extension://' + id + '/popup/index.html')
+        const worker = await until(() => browser.worker())
+        const sid = await browser.attach(worker.targetId)
+        const rules = await browser.evaluate(sid, `Promise.all([
+          chrome.declarativeNetRequest.getEnabledRulesets(),
+          chrome.declarativeNetRequest.getDynamicRules()
+        ]).then(([enabled, dynamic]) => ({enabled, dynamicCount: dynamic.length}))`)
+        assert.deepEqual(rules.enabled.sort(), ['nexivail_ads', 'nexivail_trackers'])
+        assert.equal(rules.dynamicCount, 1)
+        report({ ...context, event: 'postflight', sampledAt: new Date().toISOString(), workerRestarted: true, rules })
+        await browser.call('Target.closeTarget', { targetId: target.targetId })
+      }
     }
     else if (mode === 'compare') await compare(browser, popup, send, context)
     else {
@@ -337,6 +390,9 @@ async function main() {
 }
 
 main().catch(error => {
+  if (output && fs.existsSync(output)) {
+    report({ event: 'error', sampledAt: new Date().toISOString(), reason: error.message, profilerPid: process.pid })
+  }
   console.error(error)
   process.exitCode = 1
 })

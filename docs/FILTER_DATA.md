@@ -10,6 +10,7 @@
 - 고정 커밋 `6f38cfc5a5b530ffbf8804a40df50804191e6390`, 2026-12-02 08:05:02 KST
 - 확인한 공식 Git 아카이브 SHA-256 `c7bd8b7c50e58079283aea990433669aff9c7cc77a826690e6cefdeb7c02792f`
 - 실제 입력 파일별 SHA-256 및 선택 호스트는 [snapshot.json](../vendor/easylist/snapshot.json)에 기록한다. [변환 코드](../scripts/prepare-filter-rules.mjs)와 바이트를 변경하지 않은 [원본 파일](../vendor/easylist/)을 보관한다.
+- 공개용 ZIP에는 두 생성기, 변환에 필요한 모듈, 원본 스냅샷, 배포 규칙과 라이선스 고지가 들어 있다. 빈 디렉터리에서 이 ZIP만으로 재현할 수 있다. 최종 공개 URL이 확정되면 배포용 NOTICE에 반영한다. [라이선스 페이지](store/public-policy/licenses.html) · [재현 명령과 SHA-256](store/public-policy/reproduce.txt)
 
 ## 변환 범위
 

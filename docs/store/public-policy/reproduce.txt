@@ -1,0 +1,21 @@
+Nexivail 0.5.1 — third-party data reproduction
+
+Extract third-party-data.zip into an empty directory. From the root of the
+extracted archive, using Node.js 24 or 26:
+
+  node scripts/prepare-psl.mjs
+  node scripts/prepare-filter-rules.mjs
+
+The generators use only the included inputs and JavaScript modules. Both can
+also be run with --check to verify the included generated files in place.
+Expected SHA-256 values in src/rules/:
+
+  public-suffix-rules.mjs  002808cfa38db652e93f637e03585711394351057d2a1ce0031a60598f2ab71f
+  ads-rules.json           3e8115e148ca636e4a6a1a73933b6264eca9ddb2c833acbd3adb818cabf3da18
+  tracker-rules.json       b1a4b4562c549ab881662727bec0e67c8c8341883433b374c692a9a8422982e9
+
+The PSL source is embedded in src/rules/public-suffix-list.mjs with MPL 2.0
+notices. The pinned PSL text is also available at the upstream URL listed on
+the licenses page. EasyList and EasyPrivacy inputs and their hashes are in
+vendor/easylist/ and vendor/easylist/snapshot.json. For attribution and the
+CC BY-SA 3.0 license links, see src/rules/filter-data-NOTICE.txt.

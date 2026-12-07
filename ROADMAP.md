@@ -14,7 +14,7 @@
 | 4.2 · 다운로드 위험 안내 | 선택 권한, 요청 시 최근 다운로드 메타데이터 검사, Chrome 경고 및 근거 표시 | [0.4.1 구현 및 검증](docs/PHASE_4_2_REPORT.md) |
 | 4.3 · UI 및 성능 통합 검증 | 팝업 전환과 기록 동기화, 다운로드 권한·분석 안정화, 자원 비교 | [0.4.2 통합 검증](docs/PHASE_4_3_REPORT.md) |
 | 5.1 · 출시 전 검증 및 정책 준수 | 개인정보처리방침, 권한·데이터 공개, 0.5.0 후보 안정화 | [출시 후보 검증](docs/PHASE_5_1_REPORT.md) · [화면 전환 및 다운로드 최적화](docs/PRE_RELEASE_OPTIMIZATION_REPORT.md) · [출시 승인 조건 미충족](docs/store/pre-release-checklist.md) |
-| 5.2 · 스토어 등록 준비 | 0.5.1 등록 문안, 한·영 이미지, 정적 정책과 라이선스 공개용 자료, 배포 ZIP 검증 | [등록 자료 준비 완료](docs/store/PHASE_5_2_REPORT.md) · [출시 승인 조건 미충족](docs/store/pre-release-checklist.md) |
+| 5.2 · 스토어 등록 준비 | 0.5.1 등록 문안, 한·영 이미지, 정적 정책과 재현 가능한 라이선스 자료, 배포 ZIP 검증 | [등록 자료 보완과 로컬 검증](docs/store/FINAL_RELEASE_VERIFICATION_REPORT.md) · [출시 승인 조건 미충족](docs/store/pre-release-checklist.md) |
 | 6 · 수익화 검토 | 방문 정보 공유에 의존하지 않는 수익화 가능성 및 운영 비용 검토 | 예정 |
 
 ### 0.5.0 추가 작업

@@ -217,7 +217,7 @@
     "message": "Some sensitive fields had no associated HTML form."
   },
   "extensionDescription": {
-    "message": "Check the active tab for URL warning signs and optionally block listed hosts on your device."
+    "message": "Review web and download risk signals and apply the local domain, ad, and tracker blocking rules you choose."
   },
   "refresh": {
     "message": "Check again"

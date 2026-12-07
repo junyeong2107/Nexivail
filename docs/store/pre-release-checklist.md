@@ -4,20 +4,30 @@
 
 0.5.0 추가 안정화의 배포 SHA-256과 반복 시험 결과는 [최적화 보고서](../PRE_RELEASE_OPTIMIZATION_REPORT.md)에서 확인할 수 있다. 최초 출시 후보와 최적화 후보는 제품 버전이 같다.
 
-0.5.1 제출 후보 ZIP은 [Phase 5.2 검증의 SHA-256](PHASE_5_2_REPORT.md#배포-검증)을 대조한다. 제출 문안과 이미지의 언어는 [한국어](listing-ko.md)와 [영어](listing-en.md)로 구분한다.
+최신 0.5.1 제출 후보 ZIP은 [최종 검증의 SHA-256](FINAL_RELEASE_VERIFICATION_REPORT.md#최종-패키지)을 대조한다. 제출 문안과 이미지의 언어는 [한국어](listing-ko.md)와 [영어](listing-en.md)로 구분한다.
 
 | 상태 | 항목 및 승인에 필요한 증거 |
 | --- | --- |
 | 완료 | 0.5.1 ZIP과 README 허용 목록 대조, Manifest·권한·CSP 검사, 한국어·영어 자동 검증, 라이선스 고지 포함 |
 | 완료 | 한·영 등록 문안 및 스크린샷, 아이콘과 홍보 이미지, 정적 정책 및 제3자 데이터 공개용 묶음 준비 |
+| 완료 | 공개용 ZIP만 압축 해제해 PSL·광고·추적기 생성물을 재현하고 배포본과 SHA-256 대조 |
 | 완료 | 공식 정책과 런타임 데이터 흐름 대조, 양언어 정책 초안과 대시보드 입력 제안 작성 |
 | 사용자 확인 필요 | 공개 운영자명, 문의 이메일 또는 문의 URL과 사용자 지원 경로, 정책 시행일, 로그인 없이 열리는 정책 URL 및 [제3자 자료 공개 위치](public-policy/licenses.html) 확정. 게시 후 링크와 다운로드를 로그인 없이 확인 |
 | 환경 제한 | Chrome 123과 현재 Chrome의 실제 툴바 `activeTab` 및 다운로드 승인·거부·회수. 실제 GUI 접근이 불가했던 결과와 아래 수동 절차를 연결한다. |
-| 환경 제한 | Chrome 158의 정상 공개 사이트 요청이 보호 켜짐과 꺼짐에서 모두 `ERR_NETWORK_ACCESS_DENIED`로 실패했다. 공개 사이트 검색·로그인·미디어·결제 화면·API·다운로드 및 사이트 예외 비교는 미검증이다. |
-| 미검증 | 화면 읽기 프로그램 및 1·4·8시간 CPU·메모리 시험 |
+| 완료 | 공개 사이트의 일부 호환성. Chrome 123·158에서 광고·추적기 보호 켬·끔으로 검색, 뉴스, 로그인 양식, 카탈로그, 영상, 이미지, 정상 다운로드, 공개 API를 확인했다. 위키백과 예외를 적용해 페이지 로드를 재확인했다. |
+| 미검증 | 커뮤니티 상호작용, 결제 전 화면 및 공개 사이트에서 실제 차단 요청이 예외로 풀리는 경로 |
+| 미검증 | 화면 읽기 프로그램 및 장시간 CPU·메모리. 1시간 시험은 중단, 4·8시간은 미시작이다. [재개 지점](FINAL_RELEASE_VERIFICATION_REPORT.md#재개-지점) |
 | 출시 차단 문제 | 실제 권한 경로와 장시간 시험, 공개 정책·대시보드 내용·설치 전 공개 및 동의, 접근성을 확인한 뒤 스토어 제출용 승인을 판단한다. |
 
 ## 두 Chrome에서 실제 툴바와 선택 권한 확인
+
+실제 Windows 화면에서 일반 프로필과 분리한 브라우저를 각 Chrome 실행 파일로 연다. 기존 로그인이나 개인 데이터를 가져오지 않는다. Chrome 123 시험 시 첫 줄을 해당 실행 파일 경로로 바꾼다.
+
+```powershell
+$chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+$profile = Join-Path $env:TEMP ('nexivail-manual-' + [guid]::NewGuid())
+& $chrome "--user-data-dir=$profile" chrome://extensions
+```
 
 각각 별도 시험 프로필을 열고 `dist/Nexivail.zip`을 푼 폴더를 `chrome://extensions`의 **압축해제된 확장 프로그램을 로드합니다**로 등록한다. 제품 Manifest를 그대로 사용한다. 무해한 시험 페이지는 아래 명령으로 로컬에 연다. 브라우저는 `http://localhost:8135/`와 출처가 다른 `http://127.0.0.1:8135/`를 연다. 양식에 실제 개인정보를 입력하지 않는다.
 
@@ -35,11 +45,34 @@ node -e "require('node:http').createServer((req,res)=>{if(req.url==='/file'){res
 
 각 행에 시간대가 포함된 시각, Chrome 버전, ZIP SHA-256, 프로필 유형, 조건, 기대 결과, 관찰 결과 및 상태를 남긴다. 실패 증거에는 시험용 데이터만 사용한다.
 
+화면 읽기 시험은 위 시험 프로필에서 Windows 내레이터 또는 NVDA로 수행한다. 툴바 팝업을 열고 Tab·Shift+Tab으로 이동한 뒤 Enter·Space로 버튼과 체크박스를 조작한다. 검사 시작·완료, 권한 거부 오류 및 활동 기록 삭제 확인을 음성으로 구분할 수 있는지 기록한다. 라이트·다크, 좁은 창, 긴 시험 도메인, 확대 상태에서도 같은 순서와 이름을 확인한다.
+
+## 정책과 라이선스 게시 준비
+
+1. 별도 공개 정적 호스팅 대상으로 [public-policy](public-policy/)의 두 정책 HTML, 라이선스 HTML, 재현 절차와 제3자 데이터 ZIP만 준비한다.
+2. 승인받은 운영자명, 문의처, 시행일과 공개 정책 URL을 두 언어에 반영하고 초안 표시를 정리한다. 실제 배포는 운영자의 별도 승인을 받은 뒤 진행한다.
+3. 게시 후 로그인하지 않은 브라우저에서 두 정책과 라이선스 페이지가 열리고 ZIP을 내려받을 수 있는지 확인한다. 공개 ZIP의 해시를 보고서와 대조한다.
+4. 확인한 최종 라이선스 및 소스 공개 주소를 배포용 `src/rules/filter-data-NOTICE.txt`에 반영한다. 45개 허용 목록으로 배포 ZIP을 다시 만들고 파일별 해시와 최종 SHA-256을 대조한다.
+
 ## 정상 공개 사이트 확인
 
 로그인이나 구매 없이 열 수 있는 정상 사이트를 각 유형별로 선택한다. 검색 결과, 로그인 양식 표시, 공개 영상 재생, 이미지·정적 리소스, 다운로드 링크, 결제 입력 전 화면, 공개 API 응답을 보호 끔과 켬에서 각각 비교한다. 동일 프로필에서 사이트 예외를 켠 결과를 별도로 기록한다. 승인 절차, 실제 계정 로그인 또는 결제는 시험 범위 밖이다. 접속 전 차단된 경우 네트워크 오류와 페이지 도달 여부만 기록한다.
 
 ## 장시간 시험
+
+최종 후보의 압축을 푼 디렉터리를 지정한다. 각 시험의 JSONL은 새 경로를 사용한다. 아래 명령이 끝나면 마지막 행의 `event`가 `complete`이고 `elapsed`가 예정 밀리초 이상인지 확인한다. 시험 전원·절전 상태와 저장 공간을 확인하고 성능 측정은 한 번에 하나씩 실행한다.
+
+```powershell
+$env:NEX_PHASE31_SRC = 'C:\path\to\unpacked-release'
+$env:NEX_PHASE35_STATE = 'active'
+$seconds = 3600
+$env:NEX_PHASE35_OUTPUT = Join-Path $env:TEMP 'nexivail-release-active-1h.jsonl'
+node scripts/profile-phase35.cjs idle $seconds
+$last = Get-Content $env:NEX_PHASE35_OUTPUT -Tail 1 | ConvertFrom-Json
+$last | Select-Object event, elapsed, startedAt, sampledAt, browser, profile
+```
+
+1시간 결과를 검토한 뒤 `active` 4시간에는 14,400초, `repeated` 8시간에는 28,800초와 별도 로그를 사용한다. `repeated`는 실제 확장 문서를 새로 열고 닫는다. `download-ready`와 `scans`는 격리 시험용 다운로드 권한이 필요하다. `scans`에는 루프백 호스트 권한만 추가한 별도 소스를 지정하고 활동 기록 비교에 `NEX_PHASE35_ACTIVITY=on`을 사용한다. 일반 배포본에는 시험 권한을 넣지 않는다. Worker 강제 GC나 힙 스냅샷은 유휴 시험이 끝난 뒤 별도 프로필에서 수행한다.
 
 최신 개인정보 검사 빌드의 실제 짧은 세션과 `scans` 재현 절차는 [개인정보 검사 성능 및 안정성 검증](../PRIVACY_PERFORMANCE_AND_STABILITY_REPORT.md)의 장시간 절을 참고한다.
 

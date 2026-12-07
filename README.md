@@ -1,6 +1,6 @@
 # Nexivail
 
-0.5.1은 기존 보호 기능을 유지하는 Chrome 웹 스토어 등록 후보다. [한국어 등록 문안](docs/store/listing-ko.md) · [English listing](docs/store/listing-en.md) · [등록 자료 및 ZIP 검증](docs/store/PHASE_5_2_REPORT.md) · [출시 체크리스트](docs/store/pre-release-checklist.md) · [한국어 개인정보처리방침 초안](docs/store/public-policy/ko.html) · [English privacy policy draft](docs/store/public-policy/en.html)
+0.5.1은 기존 보호 기능을 유지하는 Chrome 웹 스토어 등록 후보다. [한국어 등록 문안](docs/store/listing-ko.md) · [English listing](docs/store/listing-en.md) · [등록 자료 및 최종 ZIP 검증](docs/store/FINAL_RELEASE_VERIFICATION_REPORT.md) · [출시 체크리스트](docs/store/pre-release-checklist.md) · [한국어 개인정보처리방침 초안](docs/store/public-policy/ko.html) · [English privacy policy draft](docs/store/public-policy/en.html)
 
 0.4.1부터 보호 화면에서 선택적 다운로드 위험 검사를 켤 수 있다. 검사 버튼을 누르면 최근 24시간의 다운로드를 최대 10개 분석한다. 파일 형식과 URL 메타데이터에서 찾은 신호 및 Chrome이 제공한 경고를 별도로 표시한다. [Phase 4.2 검사 범위와 검증](docs/PHASE_4_2_REPORT.md)
 

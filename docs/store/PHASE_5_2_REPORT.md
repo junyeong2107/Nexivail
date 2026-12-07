@@ -2,6 +2,8 @@
 
 2026-12-06 KST · 기준 커밋 `0e73688d1f22e7b4e62d73413f8ec0ac27993182` · 제품 버전 0.5.1
 
+이 보고서의 ZIP 수치는 최초 등록 준비판의 기록이다. 아래 이미지 링크는 보완판을 가리킨다. 최신 0.5.1의 ZIP 해시, 제3자 자료 재현 및 환경 검증 결과는 [최종 검증 보고서](FINAL_RELEASE_VERIFICATION_REPORT.md)에 있다.
+
 ## 등록 자료
 
 [한국어 문안](listing-ko.md)과 [영어 문안](listing-en.md)에 제품명, 짧은 소개, 상세 설명, 권한의 사용 목적, 개인정보 보호, 카테고리 및 지원 안내를 정리했다. 단일 목적은 브라우징 중 보안과 개인정보 위험 신호를 확인하고 사용자가 선택한 로컬 보호 규칙을 적용하도록 돕는 것이다. 제안 카테고리는 개인정보 보호 및 보안이다. [변경 사항](release-notes.md) · [공식 등록 권장사항](https://developer.chrome.com/docs/webstore/best-listing) · [공식 등록정보 요건](https://developer.chrome.com/docs/webstore/program-policies/listing-requirements) · [스토어 카테고리](https://chromewebstore.google.com/category/extensions/make_chrome_yours/privacy)

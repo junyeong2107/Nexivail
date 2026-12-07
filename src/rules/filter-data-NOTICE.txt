@@ -10,5 +10,6 @@ https://creativecommons.org/licenses/by-sa/3.0/legalcode
 Nexivail selected and narrowed a subset of domain branches and network
 resource types, grouped the filters, and translated or conservatively
 broadened applicable exceptions. The files are Chrome DNR rules.
-Source files, SHA-256 values, and reproduction instructions:
-https://github.com/junyeong2107/Nexivail/blob/main/docs/FILTER_DATA.md
+The separate third-party data archive contains the selected upstream inputs,
+hashes, adapted rules and their generation scripts. Before distribution, the
+release operator must add the final public archive URL to this notice.
