@@ -1,0 +1,60 @@
+name: Backend tests
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', 'database/**', '.github/workflows/backend-test.yml']
+  pull_request:
+    paths: ['backend/**', 'database/**', '.github/workflows/backend-test.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@1bcf9fb12cf4aa7d266a90ae39939e61372fe520 # v5.4.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build and test with an isolated MySQL server
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
+          export NEXIVAIL_TEST_DB_PASSWORD="$(openssl rand -hex 24)"
+          export NEXIVAIL_TEST_MIGRATION_PASSWORD="$(openssl rand -hex 24)"
+          for secret in "$MYSQL_ROOT_PASSWORD" "$NEXIVAIL_TEST_DB_PASSWORD" "$NEXIVAIL_TEST_MIGRATION_PASSWORD"; do
+            printf '::add-mask::%s\n' "$secret"
+          done
+          export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+          container=nexivail-mysql-test
+          docker run -d --name "$container" --env MYSQL_ROOT_PASSWORD --env MYSQL_ROOT_HOST=localhost --publish 127.0.0.1::3306 \
+            mysql:8.4.13.1@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          ready=false
+          for attempt in {1..60}; do
+            if docker exec --env MYSQL_PWD "$container" mysql --protocol=TCP -h127.0.0.1 -uroot -N -e 'SELECT 1' >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = true
+          docker exec -i --env MYSQL_PWD "$container" mysql -uroot < database/setup/01_databases.sql
+          docker exec -i --env MYSQL_PWD "$container" mysql -uroot <<SQL
+          CREATE USER 'nexivail_test_app'@'%' IDENTIFIED BY '$NEXIVAIL_TEST_DB_PASSWORD';
+          CREATE USER 'nexivail_test_migrate'@'%' IDENTIFIED BY '$NEXIVAIL_TEST_MIGRATION_PASSWORD';
+          GRANT SELECT, INSERT, UPDATE, DELETE ON nexivail_test.* TO 'nexivail_test_app'@'%';
+          GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON nexivail_test.* TO 'nexivail_test_migrate'@'%';
+          SQL
+          port="$(docker inspect --format '{{ (index (index .NetworkSettings.Ports "3306/tcp") 0).HostPort }}' "$container")"
+          export NEXIVAIL_TEST_DB_URL="jdbc:mysql://127.0.0.1:${port}/nexivail_test?connectTimeout=3000&socketTimeout=10000&allowPublicKeyRetrieval=true"
+          export NEXIVAIL_TEST_DB_USER=nexivail_test_app
+          export NEXIVAIL_TEST_MIGRATION_USER=nexivail_test_migrate
+          ./backend/gradlew -p backend --no-daemon build mysqlTest

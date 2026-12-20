@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: "${NEXIVAIL_DB_URL:jdbc:mysql://127.0.0.1:3306/nexivail_dev?connectTimeout=3000&socketTimeout=10000}"
+    username: ${NEXIVAIL_DB_USER}
+    password: ${NEXIVAIL_DB_PASSWORD}
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${NEXIVAIL_MIGRATION_USER}
+    password: ${NEXIVAIL_MIGRATION_PASSWORD}

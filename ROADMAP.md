@@ -16,6 +16,7 @@
 | 5.1 · 출시 전 검증 및 정책 준수 | 개인정보처리방침, 권한·데이터 공개, 0.5.0 후보 안정화 | [출시 후보 검증](docs/PHASE_5_1_REPORT.md) · [화면 전환 및 다운로드 최적화](docs/PRE_RELEASE_OPTIMIZATION_REPORT.md) · [출시 승인 조건 미충족](docs/store/pre-release-checklist.md) |
 | 5.2 · 스토어 등록 준비 | 0.5.1 등록 문안, 한·영 이미지, 정적 정책과 재현 가능한 라이선스 자료, 배포 ZIP 검증 | [등록 자료 보완과 로컬 검증](docs/store/FINAL_RELEASE_VERIFICATION_REPORT.md) · [출시 승인 조건 미충족](docs/store/pre-release-checklist.md) |
 | 6 · 수익화 검토 | 방문 정보 공유에 의존하지 않는 수익화 가능성 및 운영 비용 검토 | 예정 |
+| 6.1 · 백엔드 기반 | Java 21·Spring Boot, MySQL 스키마와 통합 시험 | [구현 및 검증 범위](docs/PHASE_6_1_REPORT.md) |
 
 Phase 5.2.1의 [확장성 검토](docs/architecture/EXTENSIBILITY_REPORT.md)는 현재 모듈 경계와 백엔드·DB·API·수익화 후보를 문서화한다. 런타임 도입과 출시 승인은 별도 검토 대상이다.
 

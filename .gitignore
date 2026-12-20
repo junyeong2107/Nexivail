@@ -66,3 +66,13 @@ service-account*.json
 *.jks
 *.keystore
 *.ppk
+
+### Backend build and local MySQL ###
+.gradle/
+/backend/build/
+/backend/.idea/
+/backend/src/main/resources/application-local.yml
+/database/data/
+/database/local/
+*.log
+/chrome-profiles/
