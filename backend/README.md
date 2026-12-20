@@ -1,6 +1,6 @@
 # Nexivail 백엔드
 
-Phase 6.1의 별도 Spring Boot 프로젝트다. 로컬 상태 확인은 `GET http://127.0.0.1:8080/actuator/health`를 사용한다. DB 연결에 성공하면 응답은 `{"status":"UP"}`이다. 공개 업무 API는 현재 범위 밖이다.
+Phase 6.1의 별도 Spring Boot 프로젝트다. 로컬 상태 확인은 `GET http://127.0.0.1:8080/actuator/health`를 사용한다. DB 연결에 성공하면 응답의 `status`는 `UP`이다. 응답에는 상태 그룹 이름이 포함될 수 있다. 공개 업무 API는 현재 범위 밖이다.
 
 ## Windows PowerShell과 IntelliJ
 

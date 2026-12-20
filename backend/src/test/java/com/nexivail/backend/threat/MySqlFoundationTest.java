@@ -21,6 +21,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -86,7 +87,10 @@ class MySqlFoundationTest {
         try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             var health = get(http, "/actuator/health");
             assertThat(health.statusCode()).isEqualTo(200);
-            assertThat(health.body()).isEqualTo("{\"status\":\"UP\"}");
+            var response = JsonMapper.builder().build().readTree(health.body());
+            assertThat(response.path("status").asString()).isEqualTo("UP");
+            assertThat(response.has("details")).isFalse();
+            assertThat(response.has("components")).isFalse();
             assertThat(get(http, "/actuator/env").statusCode()).isEqualTo(404);
         }
     }
