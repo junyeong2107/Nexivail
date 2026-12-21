@@ -32,22 +32,73 @@ jobs:
           for secret in "$MYSQL_ROOT_PASSWORD" "$NEXIVAIL_TEST_DB_PASSWORD" "$NEXIVAIL_TEST_MIGRATION_PASSWORD"; do
             printf '::add-mask::%s\n' "$secret"
           done
-          export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
           container=nexivail-mysql-test
+          redact() {
+            local line
+            while IFS= read -r line || [[ -n "$line" ]]; do
+              line="${line//"$MYSQL_ROOT_PASSWORD"/[redacted]}"
+              line="${line//"$NEXIVAIL_TEST_DB_PASSWORD"/[redacted]}"
+              printf '%s\n' "${line//"$NEXIVAIL_TEST_MIGRATION_PASSWORD"/[redacted]}"
+            done
+          }
+          cleanup() {
+            local status=$?
+            if (( status != 0 )); then
+              printf 'Failed during %s (exit %s).\n' "$stage" "$status" >&2
+              docker inspect --format 'MySQL container status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} error={{.State.Error}}' "$container" 2>&1 | redact >&2 || true
+              docker logs --tail 100 "$container" 2>&1 | redact >&2 || true
+            fi
+            docker rm -f "$container" >/dev/null || true
+            return "$status"
+          }
+          admin_mysql() {
+            docker exec -i "$container" sh -c 'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysql --protocol=SOCKET --connect-timeout=2 -uroot "$@"' sh "$@"
+          }
+          stage='MySQL container startup'
+          echo "$stage"
           docker run -d --name "$container" --env MYSQL_ROOT_PASSWORD --env MYSQL_ROOT_HOST=localhost --publish 127.0.0.1::3306 \
             mysql:8.4.13.1@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
-          trap 'docker rm -f "$container" >/dev/null' EXIT
+          trap cleanup EXIT
+          stage='MySQL readiness'
+          echo "$stage"
+          docker exec "$container" sh -ec 'test -n "${MYSQL_ROOT_PASSWORD:-}" && test "$MYSQL_ROOT_HOST" = localhost' || {
+            echo 'MySQL administrator environment check failed.' >&2
+            exit 1
+          }
           ready=false
+          # 초기화 서버는 소켓만 열므로 네트워크가 활성화된 최종 서버를 기다린다.
           for attempt in {1..60}; do
-            if docker exec --env MYSQL_PWD "$container" mysql --protocol=TCP -h127.0.0.1 -uroot -N -e 'SELECT 1' >/dev/null 2>&1; then
+            if [[ "$(docker inspect --format '{{.State.Status}}' "$container")" != running ]]; then
+              echo 'MySQL stopped during initialization or startup.' >&2
+              exit 1
+            fi
+            if probe="$(admin_mysql -BN -e "SELECT IF(@@GLOBAL.skip_networking, 'initializing', CONCAT('ready ', @@version))" 2>&1)" && [[ "$probe" == 'ready '* ]]; then
               ready=true
+              printf 'MySQL %s.\n' "$probe"
               break
             fi
             sleep 2
           done
-          test "$ready" = true
-          docker exec -i --env MYSQL_PWD "$container" mysql -uroot < database/setup/01_databases.sql
-          docker exec -i --env MYSQL_PWD "$container" mysql -uroot <<SQL
+          if [[ "$ready" != true ]]; then
+            case "$probe" in
+              *'ERROR 1045'*|*'ERROR 1130'*|*'ERROR 1698'*) echo 'MySQL readiness timed out after an administrator authentication error.' >&2 ;;
+              initializing) echo 'MySQL initialization did not finish before the readiness deadline.' >&2 ;;
+              *) echo 'MySQL readiness timed out waiting for a usable connection.' >&2 ;;
+            esac
+            printf '%s\n' "$probe" | redact >&2
+            exit 1
+          fi
+          # 과거 TCP 준비 검사의 동작을 진단한다. 실제 JDBC 검증은 분리된 테스트 계정으로 실행한다.
+          if legacy_probe="$(MYSQL_PWD="$MYSQL_ROOT_PASSWORD" docker exec --env MYSQL_PWD "$container" mysql --protocol=TCP --connect-timeout=2 -h127.0.0.1 -uroot -N -e 'SELECT 1' 2>&1)"; then
+            echo 'Previous TCP administrator probe succeeded after startup.'
+          else
+            echo 'Previous TCP administrator probe failed after startup:'
+            printf '%s\n' "$legacy_probe" | redact
+          fi
+          stage='MySQL database and test account setup'
+          echo "$stage"
+          admin_mysql < database/setup/01_databases.sql 2>&1 | redact
+          admin_mysql 2>&1 <<SQL | redact
           CREATE USER 'nexivail_test_app'@'%' IDENTIFIED BY '$NEXIVAIL_TEST_DB_PASSWORD';
           CREATE USER 'nexivail_test_migrate'@'%' IDENTIFIED BY '$NEXIVAIL_TEST_MIGRATION_PASSWORD';
           GRANT SELECT, INSERT, UPDATE, DELETE ON nexivail_test.* TO 'nexivail_test_app'@'%';
@@ -57,4 +108,7 @@ jobs:
           export NEXIVAIL_TEST_DB_URL="jdbc:mysql://127.0.0.1:${port}/nexivail_test?connectTimeout=3000&socketTimeout=10000&allowPublicKeyRetrieval=true"
           export NEXIVAIL_TEST_DB_USER=nexivail_test_app
           export NEXIVAIL_TEST_MIGRATION_USER=nexivail_test_migrate
+          stage='Gradle build, configuration test and MySQL integration tests'
+          echo "$stage"
+          bash -n backend/gradlew
           ./backend/gradlew -p backend --no-daemon build mysqlTest
