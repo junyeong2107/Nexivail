@@ -2,29 +2,53 @@ import { normalizeWebUrl } from '../core/domain-validator.mjs'
 import { assessNormalizedRisk } from '../core/risk-engine.mjs'
 import { describeUrl } from '../core/url-analyzer.mjs'
 
+const active = { active: true, lastFocusedWindow: true }
+const navigating = tab => tab?.pendingUrl && tab.pendingUrl !== tab.url
+
 export async function inspectActiveTab(tabs, settings, { includeDomainLists = true, resolveProtection, resolveFiltering } = {}) {
-  // URL 접근은 사용자가 팝업을 열 때 부여한 activeTab 권한에 의존한다.
-  // 설정을 기다리기 전에 활성 탭을 조회해 탭 전환의 영향을 줄인다.
-  const [[tab], { showHostSignals, domainLists, verifiedLists, protectionIntent, filteringIntent }] = await Promise.all([
-    tabs.query({ active: true, lastFocusedWindow: true }),
-    settings.getSettings({
-      includeProtectionIntent: Boolean(resolveProtection),
-      ...(resolveFiltering ? { includeFilteringIntent: true } : {})
+  let tab
+  let changed = false
+  let finished = false
+  const onUpdated = (id, info) => {
+    if (id === tab.id && (info.status === 'loading' || info.url !== undefined)) changed = true
+  }
+  try {
+    // 설정을 읽는 동안에도 처음 선택한 탭의 새로고침을 감지한다.
+    const target = tabs.query(active).then(([initial]) => {
+      tab = initial
+      if (!finished && Number.isInteger(tab?.id) && tab.url) tabs.onUpdated?.addListener(onUpdated)
     })
-  ])
-  // 탐색 중에는 이전 페이지의 점수를 새 페이지의 결과처럼 표시하지 않는다.
-  const isNavigating = tab?.pendingUrl && tab.pendingUrl !== tab.url
-  const parsed = normalizeWebUrl(isNavigating ? undefined : tab?.url)
-  // 재검사에도 최신 목록의 검사 결과와 손상 상태를 전달한다.
-  const listStatus = domainLists.userListsPartial
-    ? { userListsPartial: true, userListIssues: domainLists.userListIssues }
-    : {}
-  return {
-    result: describeUrl(parsed, showHostSignals),
-    risk: assessNormalizedRisk(parsed, domainLists, verifiedLists),
-    showHostSignals,
-    domainLists: includeDomainLists ? domainLists : listStatus,
-    ...(resolveFiltering ? { filtering: await resolveFiltering(filteringIntent) } : {}),
-    ...(resolveProtection ? { protection: await resolveProtection(protectionIntent) } : {})
+    const [, { showHostSignals, domainLists, verifiedLists, protectionIntent, filteringIntent }] = await Promise.all([
+      target,
+      settings.getSettings({
+        includeProtectionIntent: Boolean(resolveProtection),
+        ...(resolveFiltering ? { includeFilteringIntent: true } : {})
+      })
+    ])
+    const filtering = resolveFiltering ? await resolveFiltering(filteringIntent) : undefined
+    const protection = resolveProtection ? await resolveProtection(protectionIntent) : undefined
+    const parsed = normalizeWebUrl(navigating(tab) ? undefined : tab?.url)
+    if (parsed.status === 'ok') {
+      const [current] = await tabs.query(active)
+      if (changed || !current || navigating(current) || current.id !== tab.id ||
+          current.windowId !== tab.windowId || current.url !== tab.url) {
+        changed = true
+      }
+    }
+    const listStatus = domainLists.userListsPartial
+      ? { userListsPartial: true, userListIssues: domainLists.userListIssues }
+      : {}
+    return {
+      result: changed ? { status: 'changed' } : describeUrl(parsed, showHostSignals),
+      risk: assessNormalizedRisk(changed ? normalizeWebUrl(undefined) : parsed, domainLists, verifiedLists),
+      showHostSignals,
+      domainLists: includeDomainLists ? domainLists : listStatus,
+      ...(resolveFiltering ? { filtering } : {}),
+      ...(resolveProtection ? { protection } : {})
+    }
+  } finally {
+    // 설정 실패가 첫 탭 응답보다 앞서도 뒤늦게 리스너를 남기지 않는다.
+    finished = true
+    if (Number.isInteger(tab?.id) && tab.url) tabs.onUpdated?.removeListener(onUpdated)
   }
 }

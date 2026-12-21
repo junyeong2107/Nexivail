@@ -2,6 +2,8 @@
 
 0.5.0의 후속 개인정보 검사 및 장시간 시험 절차는 [개인정보 검사 성능 및 안정성 검증](PRIVACY_PERFORMANCE_AND_STABILITY_REPORT.md)을 참고한다.
 
+Phase 6.1.2에서는 기존 0.5.1 유휴 8시간의 표본 915개를 읽기 전용으로 분석했다. 큰 표본 간격은 없었고 한 표본에서 일부 프로세스 메모리가 누락됐다. DNR 사후 검사가 실패하여 합격으로 판정할 수 없다. 현재 Chrome의 수정 전후 힙과 지연, 종료 프로세스의 CPU 합산 한계, 사후 확인 수정 결과는 [Phase 6.1.2 측정](PHASE_6_1_2_REPORT.md#실제-시험과-측정)에 기록했다.
+
 0.5.0에서 Worker·팝업·설정 페이지 힙을 분리해 반복 검사 전후를 확인한 결과는 [출시 전 최적화 보고서](PRE_RELEASE_OPTIMIZATION_REPORT.md)에 기록했다.
 
 모델 안내를 포함한 최신 0.5.0의 Node 분석기 힙과 Chrome 반복 검사는 [최종 종합 최적화](PRE_RELEASE_OPTIMIZATION_REPORT.md#최종-종합-최적화)를 참고한다. Node 힙과 브라우저의 Worker·팝업 JS 힙은 각각 별도의 지표다.

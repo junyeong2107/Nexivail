@@ -97,6 +97,11 @@ export function mountEditors({ request, root = document, onDomainSaved, onFilter
     updateControls()
     try {
       const result = await request(isDomain ? 'setDomainLists' : 'setFilteringSettings', { value, expected })
+      if (result.busy) {
+        output.textContent = text('protectionBusy')
+        output.hidden = false
+        return
+      }
       if (result.conflict) {
         output.textContent = text('settingsEditConflict')
         output.hidden = reload.hidden = false

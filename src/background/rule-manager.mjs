@@ -4,6 +4,8 @@ import { knownRiskDomains } from '../rules/domain-catalog.mjs'
 import { isProtectionRuleId, MAX_DYNAMIC_RULES, MAX_REGEX_RULES } from '../rules/protection-policy.mjs'
 
 const conditionKeys = ['regexFilter', 'resourceTypes', 'requestDomains', 'isUrlFilterCaseSensitive']
+// 필터링 저장과 같은 요청 상한을 쓰고 포화 상태에서도 끄기 한 건을 받는다.
+const MAX_WRITES = 8
 
 function sameRule(current, wanted) {
   const { condition, action } = current
@@ -45,6 +47,7 @@ export function createRuleManager(dnr, settings) {
   let last
   let revision = 0
   let pending = 0
+  let writes = 0
   let writing = false
   let initialized = false
 
@@ -53,6 +56,12 @@ export function createRuleManager(dnr, settings) {
     const job = tail.then(operation).finally(() => { pending-- })
     tail = job.catch(() => {})
     return job
+  }
+
+  function queueWrite(operation, disabling = false) {
+    if (writes >= MAX_WRITES + Number(disabling)) return Promise.resolve({ busy: true })
+    writes++
+    return serialize(operation).finally(() => { writes-- })
   }
 
   async function writeIntent(write) {
@@ -180,6 +189,13 @@ export function createRuleManager(dnr, settings) {
         // Chrome은 같은 호출의 추가·삭제를 원자적으로 적용한다.
         await dnr.updateDynamicRules({ removeRuleIds, addRules })
         ruleCount = wanted.length
+        state = 'unverified'
+        if (startedAt === revision && !sameIntent(intent, await settings.getProtectionSettings())) {
+          // DNR 실행 중 저장값이 바뀌었지만 변경 이벤트가 늦게 도착할 수 있다.
+          schedule(false)
+          intent = undefined
+          return result()
+        }
       }
       if (startedAt !== revision) {
         state = 'unverified'
@@ -246,8 +262,8 @@ export function createRuleManager(dnr, settings) {
       return last?.status ?? status
     },
     setEnabled(value, observe) {
-      return serialize(async () => {
-        if (typeof value !== 'boolean') throw new TypeError('protectionEnabled must be a boolean')
+      if (typeof value !== 'boolean') return Promise.reject(new TypeError('protectionEnabled must be a boolean'))
+      return queueWrite(async () => {
         const saved = value ? await settings.getProtectionSettings()
           : observe ? await settings.getProtectionSettings().catch(() => null) : null
         const allowInitialEmpty = value && (saved.enabled === undefined || saved.enabled === false) &&
@@ -257,10 +273,10 @@ export function createRuleManager(dnr, settings) {
         await writeIntent(() => settings.setProtectionEnabled(value, allowInitialEmpty))
         const status = await reconcile()
         observe?.(saved, value, status.desiredEnabled === value ? status : { state: 'unverified' })
-      }).then(getStatus)
+      }, !value).then(result => result ?? getStatus())
     },
     setDomainLists(value, observe, expected) {
-      return serialize(async () => {
+      return queueWrite(async () => {
         const previous = observe ? await settings.getProtectionSettings().catch(() => null) : null
         const saved = await writeIntent(() => settings.setDomainLists(value, expected))
         if (saved === null) return { conflict: true }

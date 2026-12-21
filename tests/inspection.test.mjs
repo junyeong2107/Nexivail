@@ -89,7 +89,7 @@ test('browser API failures reach the worker without embedding input in the resul
   await assert.rejects(store.setHostSignals(true), error)
 })
 
-test('captured active tab does not change while local settings are loading', async () => {
+test('withholds the captured host if the active page changes while settings are loading', async () => {
   let activeUrl = 'https://first.example.test/'
   let finishSettings
   const pendingSettings = new Promise(resolve => { finishSettings = resolve })
@@ -103,7 +103,35 @@ test('captured active tab does not change while local settings are loading', asy
   })
   activeUrl = 'https://second.example.test/'
   finishSettings(true)
-  assert.equal((await inspection).result.hostname, 'first.example.test')
+  const { result, risk } = await inspection
+  assert.deepEqual(result, { status: 'changed' })
+  assert.equal(risk.completed, false)
+  assert.equal(risk.hostname, undefined)
+})
+
+test('revalidates the tab and visible URL after asynchronous protection checks', async () => {
+  const initial = { id: 3, windowId: 4, url: 'https://first.example.test/' }
+  for (const current of [undefined, { ...initial, id: 9 }, { ...initial, windowId: 5 },
+    { ...initial, url: undefined }, { ...initial, pendingUrl: 'https://next.example.test/' }]) {
+    let tab = initial
+    const { result } = await inspectActiveTab({ async query() { return tab ? [tab] : [] } }, {
+      async getSettings() { return { showHostSignals: true, domainLists: {} } }
+    }, { async resolveProtection() { tab = current } })
+    assert.deepEqual(result, { status: 'changed' })
+  }
+})
+
+test('same-URL reload invalidates the result and the temporary listener is removed', async () => {
+  let listener
+  const tab = { id: 3, windowId: 4, url: 'https://first.example.test/' }
+  const { result } = await inspectActiveTab({ async query() { return [tab] }, onUpdated: {
+    addListener(value) { listener = value },
+    removeListener(value) { assert.equal(listener, value); listener = undefined }
+  } }, { async getSettings() { return { showHostSignals: true, domainLists: {} } } }, {
+    async resolveFiltering() { listener(tab.id, { status: 'loading' }) }
+  })
+  assert.deepEqual(result, { status: 'changed' })
+  assert.equal(listener, undefined)
 })
 
 test('navigation to a different pending URL withholds the previous page result', async () => {

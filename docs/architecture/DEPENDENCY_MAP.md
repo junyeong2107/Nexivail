@@ -29,3 +29,5 @@ flowchart LR
 ```
 
 Java의 기능 의존은 `threat` 패키지 안에 닫혀 있다. 서비스는 Repository를 생성자로 받고 Entity를 외부로 반환하지 않는다. 공통 Repository, 중복 영속 계층, 프레임워크 추가가 필요하지 않았다. Gradle은 Java 의존성과 테스트만 관리한다. [외부 의존성 및 검증](../BACKEND_DEPENDENCIES.md)
+
+Phase 6.1.2의 탭 재확인, 도메인 쓰기 접수·병합, DNR과 Storage의 비동기 순서는 [안정성 의존 관계도](STABILITY_DEPENDENCY_REVIEW.md)에 기록했다. 장시간 결과 분석기는 개발용 스크립트이며 확장 런타임 import 그래프에 포함되지 않는다.

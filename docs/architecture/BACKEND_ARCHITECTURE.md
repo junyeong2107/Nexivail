@@ -31,3 +31,5 @@ flowchart LR
 `ThreatCatalog`은 생성자 주입과 읽기 전용 트랜잭션을 사용한다. 패키지 전용 Repository와 Entity는 다른 기능에 공개하지 않는다. 외부 HTTP 업무 계약이 확정되면 해당 기능에 Controller·DTO를 둔다. 현재 HTTP 진입점은 상태만 출력하는 Actuator이며 서비스 조회는 서버 내부 계약이다. 데이터 테이블과 접근 구현 범위는 [실제 ERD](DATABASE_ERD.md)를 따른다.
 
 Chrome 확장과 Spring Boot 사이에 통신이나 빌드 의존 관계가 없다. 두 테스트 워크플로와 배포 결과물이 독립이며 Chrome ZIP의 입력은 기존 `src/` 허용 목록이다. [의존성 지도](DEPENDENCY_MAP.md)
+
+Phase 6.1.2는 격리 MySQL의 JDBC 제약조건 및 계정 권한 테스트만 확대했다. 실행 컴포넌트, 트랜잭션과 Spring Boot 설정이 기준과 같다. [기능·권한 분석](STABILITY_DEPENDENCY_REVIEW.md)

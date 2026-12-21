@@ -259,6 +259,8 @@
   "protectionDataUnavailable": { "message": "알려진 위험 도메인 데이터가 포함되어 있지 않습니다." },
   "protectionRetry": { "message": "규칙 다시 확인" },
   "protectionError": { "message": "보호 설정을 저장할 수 없습니다." },
+  "protectionBusy": { "message": "다른 도메인 보호 변경을 처리 중입니다. 잠시 후 다시 저장하세요." },
+  "inspectionChanged": { "message": "검사 중 활성 페이지가 바뀌었습니다. 현재 페이지를 다시 검사하세요." },
   "hostSignals": {
     "message": "호스트 의심 신호 표시"
   },

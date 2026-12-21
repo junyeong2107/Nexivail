@@ -5,7 +5,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.sql.SQLException;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
@@ -128,6 +130,76 @@ class MySqlFoundationTest {
                 INSERT INTO threat_data_versions(source_id, channel, version, sha256)
                 VALUES (?, 'test', 'fixture-1', ?)
                 """, Long.MAX_VALUE, "0".repeat(64))).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void enforcesAccountAndDeviceConstraints() {
+        new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
+            transaction.setRollbackOnly();
+            String issuer = "fixture-" + UUID.randomUUID();
+            String insert = "INSERT INTO users(issuer, subject) VALUES (?, ?)";
+            jdbc.update(insert, issuer, "Subject");
+            jdbc.update(insert, issuer, "subject");
+            rejectsSql(1062, () -> jdbc.update(insert, issuer, "Subject"));
+            rejectsSql(1048, () -> jdbc.update(insert, issuer, null));
+            long user = jdbc.queryForObject("SELECT id FROM users WHERE issuer=? AND subject='Subject'", Long.class, issuer);
+            long other = jdbc.queryForObject("SELECT id FROM users WHERE issuer=? AND subject='subject'", Long.class, issuer);
+            assertThat(user).isNotEqualTo(other);
+            assertThat(jdbc.queryForObject("SELECT created_at FROM users WHERE id=?", LocalDateTime.class, user)).isNotNull();
+            assertThat(jdbc.queryForObject("SELECT deleted_at FROM users WHERE id=?", LocalDateTime.class, user)).isNull();
+            jdbc.update("UPDATE users SET deleted_at=UTC_TIMESTAMP(6) WHERE id=?", user);
+            assertThat(jdbc.queryForObject("SELECT deleted_at FROM users WHERE id=?", LocalDateTime.class, user)).isNotNull();
+
+            String device = "INSERT INTO devices(user_id, installation_id) VALUES (?, 'fixture')";
+            jdbc.update(device, user);
+            jdbc.update(device, other);
+            rejectsSql(1062, () -> jdbc.update(device, user));
+            rejectsSql(1452, () -> jdbc.update(device, Long.MAX_VALUE));
+            rejectsSql(1451, () -> jdbc.update("DELETE FROM users WHERE id=?", user));
+        });
+    }
+
+    @Test
+    void enforcesSourceAndVersionConstraints() {
+        new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
+            transaction.setRollbackOnly();
+            String slug = "fixture-" + UUID.randomUUID();
+            String sourceInsert = "INSERT INTO threat_sources(slug, name) VALUES (?, ?)";
+            jdbc.update(sourceInsert, slug, "Fixture");
+            rejectsSql(1048, () -> jdbc.update(sourceInsert, slug + "-null", null));
+            rejectsSql(1406, () -> jdbc.update(sourceInsert, "x".repeat(65), "Fixture"));
+            long source = jdbc.queryForObject("SELECT id FROM threat_sources WHERE slug=?", Long.class, slug);
+            String insert = "INSERT INTO threat_data_versions(source_id, channel, version, sha256) VALUES (?, 'test', ?, ?)";
+            jdbc.update(insert, source, "v1", "a".repeat(64));
+            rejectsSql(1062, () -> jdbc.update(insert, source, "v1", "b".repeat(64)));
+            for (String invalid : new String[] {"a".repeat(63), "g".repeat(64), "A".repeat(64), "a".repeat(63) + "\n"}) {
+                rejectsSql(3819, () -> jdbc.update(insert, source, "invalid", invalid));
+            }
+            rejectsSql(1406, () -> jdbc.update(insert, source, "long", "a".repeat(65)));
+            assertThat(jdbc.queryForObject("SELECT created_at FROM threat_data_versions WHERE source_id=?",
+                    LocalDateTime.class, source)).isNotNull();
+            assertThat(jdbc.queryForObject("SELECT published_at FROM threat_data_versions WHERE source_id=?",
+                    LocalDateTime.class, source)).isNull();
+            jdbc.update("UPDATE threat_data_versions SET published_at=UTC_TIMESTAMP(6) WHERE source_id=?", source);
+            assertThat(jdbc.queryForObject("SELECT published_at FROM threat_data_versions WHERE source_id=?",
+                    LocalDateTime.class, source)).isNotNull();
+            rejectsSql(1451, () -> jdbc.update("DELETE FROM threat_sources WHERE id=?", source));
+        });
+    }
+
+    @Test
+    void rejectsDdlAndOtherSchemaButDocumentsTestHistoryAccess() {
+        rejectsSql(1142, () -> jdbc.execute("CREATE TABLE nexivail_permission_probe(id INT)"));
+        rejectsSql(1142, () -> jdbc.execute("ALTER TABLE users DROP COLUMN missing_probe_column"));
+        rejectsSql(1142, () -> jdbc.execute("DROP TABLE IF EXISTS nexivail_permission_probe"));
+        rejectsSql(1142, () -> jdbc.queryForList("SELECT id FROM nexivail_dev.users"));
+        // 현재 격리 테스트 계정의 스키마 DML 권한을 검증하되 이력 행은 변경하지 않는다.
+        assertThat(jdbc.update("UPDATE flyway_schema_history SET description='probe' WHERE 1=0")).isZero();
+    }
+
+    private static void rejectsSql(int code, Runnable statement) {
+        assertThatThrownBy(statement::run).rootCause().isInstanceOfSatisfying(SQLException.class,
+                error -> assertThat(error.getErrorCode()).isEqualTo(code));
     }
 
     @Test

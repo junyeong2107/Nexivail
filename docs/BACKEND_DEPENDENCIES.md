@@ -17,3 +17,9 @@ Bean Validation은 입력 DTO가 생길 때, Spring Security는 승인된 외부
 2026-12-20 OSV에서 최종 실행·테스트 Maven 좌표 100개를 조회했고 일치하는 권고는 0건이었다. 이는 조회 시점의 데이터베이스 범위이며 Gradle 플러그인·컨테이너 OS·JDK에 대한 전체 감사 결과는 아니다. [OSV 데이터베이스](https://osv.dev/)
 
 대표 라이선스는 Spring·현행 Hibernate·HikariCP·Flyway의 Apache 2.0, JUnit의 EPL 2.0, Connector/J의 GPL v2와 Universal FOSS Exception v1.0이다. 독립 백엔드 JAR의 외부 배포를 결정할 때 드라이버의 재배포 조건과 전체 전이 고지를 검토한다. Chrome 배포 ZIP은 기존 제3자 라이선스 고지를 사용한다.
+
+## Phase 6.1.2 확인
+
+직접·전이 의존성, Boot BOM, JUnit 범위와 Gradle 잠금 파일은 기준과 동일하다. Gradle 8.14.3 배포본 고정 해시와 저장소의 Wrapper JAR 해시 `7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172`를 공개 체크섬과 대조했다. 초기 신뢰 목록을 검증할 별도 작업 없이 캐시의 해시를 자동으로 신뢰하도록 바꾸지 않았다. `build`는 컴파일·패키징과 설정 시험을, `mysqlTest`는 실제 DB 시험을 담당한다. [Gradle 공식 체크섬](https://gradle.org/release-checksums/) · [아티팩트 검증](https://docs.gradle.org/current/userguide/dependency_verification.html)
+
+공식 Spring 권고에서 Boot 4.2.0에 해당하는 WebFlux Actuator 익명 접근 이슈를 확인했다. 현재 구성은 Web MVC이며 `health`의 상세 정보를 공개하지 않아 권고의 전제와 다르다. Spring PDF View 권고의 해당 뷰와 요청 경로도 현재 서비스에 없다. 이번 확인은 공개 권고의 적용 조건 검토이며 신규 전수 SCA 결과는 별도로 확보하지 않았다. [Spring Boot 권고](https://spring.io/security/cve-2026-59463/) · [Spring Framework 권고 목록](https://spring.io/security/)

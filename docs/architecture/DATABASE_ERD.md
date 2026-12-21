@@ -1,5 +1,7 @@
 # Phase 6.1 Flyway 스키마
 
+Phase 6.1.2에서는 V1·V2를 유지했다. `ThreatSource`만 JPA로 매핑하며, `users`, `devices`, `threat_data_versions`를 포함해 네 테이블의 실제 제약조건은 격리 MySQL의 JDBC 시험으로 확인한다. 외래키는 참조 행이 있는 부모 삭제를 거부한다. [테이블별 시험 결과](../PHASE_6_1_2_REPORT.md#문제별-결과)
+
 ```mermaid
 erDiagram
     users ||--o{ devices : registers

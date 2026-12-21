@@ -43,7 +43,8 @@ for (const element of document.querySelectorAll('[data-i18n]')) {
 const unavailableMessages = {
   unavailable: 'unavailable',
   unsupported: 'unsupported',
-  invalid: 'invalid'
+  invalid: 'invalid',
+  changed: 'inspectionChanged'
 }
 const signalMessages = {
   ipHost: 'signalIpHost',
@@ -255,10 +256,16 @@ async function refresh() {
 }
 
 async function changeProtection(type, payload) {
+  if (busy) return
   setBusy(true)
   ui.protectionError.hidden = true
   try {
-    renderProtection(await request(type, payload))
+    const result = await request(type, payload)
+    if (result.busy) {
+      await inspect()
+      ui.protectionError.textContent = message('protectionBusy')
+      ui.protectionError.hidden = false
+    } else renderProtection(result)
   } catch {
     // 실패한 쓰기의 이전 적용 상태를 다시 읽는다.
     await inspect()
@@ -287,6 +294,7 @@ document.querySelector('#open-options').addEventListener('click', () => openOpti
 document.querySelector('#filtering-options').addEventListener('click', () => openOptions(document.querySelector('#filtering-error')))
 
 ui.hostSignals.addEventListener('change', async () => {
+  if (busy) return
   setBusy(true)
   ui.settingsError.hidden = true
   const value = ui.hostSignals.checked

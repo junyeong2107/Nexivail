@@ -348,17 +348,51 @@ async function main() {
       } : undefined
       const complete = await idle(browser, popup, context, seconds, workload)
       if (complete && trial === 'active') {
+        const workerWasIdle = !await browser.worker()
         const target = await browser.tab('chrome-extension://' + id + '/popup/index.html')
-        const worker = await until(() => browser.worker())
-        const sid = await browser.attach(worker.targetId)
-        const rules = await browser.evaluate(sid, `Promise.all([
-          chrome.declarativeNetRequest.getEnabledRulesets(),
-          chrome.declarativeNetRequest.getDynamicRules()
-        ]).then(([enabled, dynamic]) => ({enabled, dynamicCount: dynamic.length}))`)
-        assert.deepEqual(rules.enabled.sort(), ['nexivail_ads', 'nexivail_trackers'])
-        assert.equal(rules.dynamicCount, 1)
-        report({ ...context, event: 'postflight', sampledAt: new Date().toISOString(), workerRestarted: true, rules })
-        await browser.call('Target.closeTarget', { targetId: target.targetId })
+        try {
+          // 종료·재기동할 수 있는 Worker의 JS 컨텍스트 대신 준비된 확장 문서에서 조회한다.
+          await until(() => browser.evaluate(target.sid, `Boolean(globalThis.chrome?.runtime?.id &&
+            document.querySelector('#refresh')?.disabled === false)`))
+          const { data, ok } = await send('getDashboardProtection', undefined, target)
+          assert(ok)
+          assert.equal(data.protection.state, 'active')
+          assert.equal(data.filtering.state, 'ready')
+          const rules = await browser.evaluate(target.sid, `Promise.all([
+            chrome.declarativeNetRequest.getEnabledRulesets(),
+            chrome.declarativeNetRequest.getDynamicRules()
+          ]).then(([enabled, dynamic]) => ({enabled, dynamic}))`)
+          assert.deepEqual(rules.enabled.sort(), ['nexivail_ads', 'nexivail_trackers'])
+          const { compileProtectionRules } = await import('../src/core/rule-compiler.mjs')
+          const [wanted] = compileProtectionRules(['blocked.example.test'])
+          assert.equal(rules.dynamic.length, 1)
+          const [actual] = rules.dynamic
+          assert.equal(actual.id, wanted.id)
+          assert.equal(actual.priority, wanted.priority)
+          assert.deepEqual(actual.action, wanted.action)
+          assert.equal(actual.condition.regexFilter, wanted.condition.regexFilter)
+          assert.deepEqual(actual.condition.resourceTypes.toSorted(), wanted.condition.resourceTypes.toSorted())
+          assert.equal(actual.condition.requestDomains, undefined)
+          assert.equal(Boolean(actual.condition.isUrlFilterCaseSensitive), false)
+
+          const web = await browser.tab('about:blank')
+          server = http.createServer((_, response) => response.end('Nexivail loopback verification')).listen(0, '127.0.0.1')
+          await once(server, 'listening')
+          const url = host => `http://${host}:${server.address().port}/`
+          try {
+            const allowed = await browser.call('Page.navigate', { url: url('allowed.example.test') }, web.sid)
+            assert.equal(allowed.errorText, undefined)
+            await until(() => browser.evaluate(web.sid, `document.body?.textContent.includes('Nexivail loopback verification')`))
+            const blocked = await browser.call('Page.navigate', { url: url('blocked.example.test') }, web.sid)
+            assert.equal(blocked.errorText, 'net::ERR_BLOCKED_BY_CLIENT')
+          } finally {
+            await browser.call('Target.closeTarget', { targetId: web.targetId })
+          }
+          report({ ...context, event: 'postflight', sampledAt: new Date().toISOString(),
+            workerRestarted: workerWasIdle, rules, loopbackVerified: true })
+        } finally {
+          await browser.call('Target.closeTarget', { targetId: target.targetId })
+        }
       }
     }
     else if (mode === 'compare') await compare(browser, popup, send, context)

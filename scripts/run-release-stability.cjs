@@ -52,7 +52,7 @@ async function main() {
       const checkpoints = rows.filter(row => row.event === 'checkpoint').map(row => row.targetSeconds)
       if (outcome.code !== 0) throw Error(last?.reason ?? JSON.stringify(outcome))
       if (last?.event === 'stopped') report('stopped', { reason: last.reason, checkpoints })
-      else if (last?.event === 'postflight' && checkpoints.join() === '3600,14400,28800') {
+      else if (last?.event === 'postflight' && last.loopbackVerified === true && checkpoints.join() === '3600,14400,28800') {
         report('complete', { checkpoints })
       } else throw Error('Missing checkpoints or DNR postflight')
     } finally { fs.closeSync(consoleLog) }

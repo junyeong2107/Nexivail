@@ -3,6 +3,7 @@ import test from 'node:test'
 
 class Element {
   children = []
+  classList = { toggle() {} }
   callbacks = new Map()
   dataset = {}
   attributes = new Map()
@@ -60,6 +61,29 @@ async function mountPopup(t, sendMessage) {
 const tick = () => new Promise(resolve => setImmediate(resolve))
 const ready = { protection: { state: 'disabled', ruleCount: null }, filtering: { state: 'ready' } }
 const activity = entries => ({ enabled: true, count: entries.length, entries })
+
+test('URL reinspection clears a previous host and suppresses competing requests while busy', async t => {
+  const inspect = []
+  let writes = 0
+  const { elem } = await mountPopup(t, type => {
+    if (type === 'inspect') return new Promise(resolve => inspect.push(resolve))
+    if (type === 'setHostSignals' || type === 'setProtectionEnabled') writes++
+    return ready
+  })
+  inspect[0]({ ...ready, showHostSignals: true,
+    result: { status: 'ok', hostname: 'previous.example.test', scheme: 'https', signals: [] },
+    risk: { completed: true, evidence: [], notChecked: [] } })
+  await tick()
+  assert.equal(elem('hostname').textContent, 'previous.example.test')
+  const refresh = elem('refresh').fire('click')
+  await Promise.all([elem('refresh').fire('click'), elem('host-signals').fire('change'), elem('protection-enabled').fire('change')])
+  assert.equal(inspect.length, 2)
+  assert.equal(writes, 0)
+  inspect[1]({ ...ready, showHostSignals: true, result: { status: 'changed' }, risk: { completed: false } })
+  await refresh
+  assert.equal(elem('hostname').textContent, '')
+  assert.equal(elem('status').textContent, 'inspectionChanged')
+})
 
 test('privacy findings are discarded when leaving Protection and older requests cannot unlock a new check', async t => {
   const pending = []

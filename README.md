@@ -69,6 +69,8 @@ Phase 6.1에서는 별도의 Spring Boot·MySQL 기반과 로컬 통합 검증�
 
 Phase 6.1은 별도 Java 21·Spring Boot 백엔드와 MySQL 마이그레이션을 추가한다. Chrome 0.5.1은 기존 방식으로 실행하고 배포한다. [백엔드 실행](backend/README.md) · [MySQL 준비](database/README.md) · [검증 결과](docs/PHASE_6_1_REPORT.md)
 
+Phase 6.1.2는 URL 검사의 대상 확인과 도메인 규칙의 저장·적용 일관성을 보강한다. MySQL 통합 시험은 계정, 기기, 위협 출처와 버전의 스키마 및 권한 경계까지 다룬다. 신규 개발 ZIP은 기존 스토어 등록 후보와 별도로 검증했다. [안정화 검증 결과](docs/PHASE_6_1_2_REPORT.md)
+
 Phase 5.2.1에서 향후 백엔드·설정 동기화·위협 데이터·이용 권한을 위한 확장 경계를 검토했다. 0.5.1의 배포 구성은 기존 로컬 기능을 그대로 사용한다. [아키텍처 검토와 설계 초안](docs/architecture/EXTENSIBILITY_REPORT.md)
 
 0.5.1은 기존 보호 기능을 유지하는 Chrome 웹 스토어 등록 후보다. [한국어 등록 문안](docs/store/listing-ko.md) · [English listing](docs/store/listing-en.md) · [등록 자료 및 최종 ZIP 검증](docs/store/FINAL_RELEASE_VERIFICATION_REPORT.md) · [출시 체크리스트](docs/store/pre-release-checklist.md) · [한국어 개인정보처리방침 초안](docs/store/public-policy/ko.html) · [English privacy policy draft](docs/store/public-policy/en.html)

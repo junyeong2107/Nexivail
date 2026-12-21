@@ -259,6 +259,8 @@
   "protectionDataUnavailable": { "message": "No known-risk domain data is included." },
   "protectionRetry": { "message": "Verify rules again" },
   "protectionError": { "message": "Could not save the protection setting." },
+  "protectionBusy": { "message": "Other domain protection changes are in progress. Try saving again shortly." },
+  "inspectionChanged": { "message": "The active page changed during inspection. Check the current page again." },
   "hostSignals": {
     "message": "Show hostname signals"
   },

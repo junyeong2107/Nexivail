@@ -152,6 +152,48 @@ test('concurrent settings edits serialize and only the most recent durable value
   assert.equal(calls.length, 2)
 })
 
+test('bounds writes during DNR delay and reserves capacity for disabling', async () => {
+  const { manager, fail, data, applied } = fixture({ protectionEnabled: true, domainLists: stored('old.test') })
+  await manager.initialize()
+  let enter
+  let release
+  const entered = new Promise(resolve => { enter = resolve })
+  fail.beforeApply = () => {
+    fail.beforeApply = undefined
+    enter()
+    return new Promise(resolve => { release = resolve })
+  }
+  const writes = [manager.setDomainLists(lists('first.test'))]
+  await entered
+  for (let n = 0; n < 7; n++) writes.push(manager.setDomainLists(lists(`queued-${n}.test`)))
+  const rejected = await Promise.all(Array.from({ length: 100 }, () => manager.setDomainLists(lists('rejected.test'))))
+  assert.equal(rejected.filter(result => result.busy).length, 100)
+  const disable = manager.setEnabled(false)
+  assert.deepEqual(await manager.setEnabled(false), { busy: true })
+  const refresh = manager.settingsChanged()
+  for (let n = 0; n < 100; n++) assert.equal(manager.settingsChanged(), refresh)
+  release()
+  await Promise.all(writes)
+  assert.equal((await disable).state, 'disabled')
+  assert.deepEqual(data.domainLists, stored('queued-6.test'))
+  assert.equal(applied.size, 0)
+  assert.equal((await manager.setEnabled(true)).state, 'active')
+})
+
+test('does not confirm an applied policy when Storage changed during DNR without an event', async () => {
+  const { manager, fail, data, applied } = fixture({ protectionEnabled: true, domainLists: stored('old.test') })
+  await manager.initialize()
+  fail.beforeApply = () => {
+    fail.beforeApply = undefined
+    data.domainLists = stored('external.test')
+  }
+  let reported
+  await manager.setDomainLists(lists('other.test'), (_, __, status) => { reported = status })
+  assert.equal(reported.state, 'unverified')
+  assert.equal((await manager.getStatus()).state, 'active')
+  assert.match([...applied.values()][0].condition.regexFilter, /external/)
+})
+
 test('an external change during regex validation skips submission of the old snapshot', async () => {
   const { manager, data, dnr, applied, calls } = fixture({ protectionEnabled: true, domainLists: stored('obsolete.test') })
   let release
@@ -180,17 +222,17 @@ test('initialization and own Storage notifications share a verification pass', a
   })
   await manager.initialize()
   await manager.initialize()
-  assert.deepEqual(counts, { storageGet: 1, ruleGet: 1 })
+  assert.deepEqual(counts, { storageGet: 2, ruleGet: 1 })
   fail.afterWrite = () => { void manager.settingsChanged() }
   await manager.setDomainLists(lists('second.test'))
   assert.equal((await manager.getStatus()).state, 'active')
-  assert.deepEqual(counts, { storageGet: 2, ruleGet: 2 })
+  assert.deepEqual(counts, { storageGet: 4, ruleGet: 2 })
   assert.equal(calls.length, 2)
   await manager.setDomainLists(lists('second.test'))
   await manager.settingsChanged()
-  assert.deepEqual(counts, { storageGet: 4, ruleGet: 2 })
+  assert.deepEqual(counts, { storageGet: 6, ruleGet: 2 })
   await manager.refresh()
-  assert.deepEqual(counts, { storageGet: 5, ruleGet: 3 })
+  assert.deepEqual(counts, { storageGet: 7, ruleGet: 3 })
 })
 
 test('a status waiter discards the result if another change is queued while it waits', async () => {
