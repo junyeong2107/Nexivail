@@ -18,15 +18,15 @@ export async function inspectActiveTab(tabs, settings, { includeDomainLists = tr
       tab = initial
       if (!finished && Number.isInteger(tab?.id) && tab.url) tabs.onUpdated?.addListener(onUpdated)
     })
-    const [, { showHostSignals, domainLists, verifiedLists, protectionIntent, filteringIntent }] = await Promise.all([
+    const [, { showHostSignals, domainLists, verifiedLists, protectionIntent }] = await Promise.all([
       target,
       settings.getSettings({
-        includeProtectionIntent: Boolean(resolveProtection),
-        ...(resolveFiltering ? { includeFilteringIntent: true } : {})
+        includeProtectionIntent: Boolean(resolveProtection)
       })
     ])
-    const filtering = resolveFiltering ? await resolveFiltering(filteringIntent) : undefined
-    const protection = resolveProtection ? await resolveProtection(protectionIntent) : undefined
+    const [filtering, protection] = await Promise.all([
+      resolveFiltering?.(), resolveProtection?.(protectionIntent)
+    ])
     const parsed = normalizeWebUrl(navigating(tab) ? undefined : tab?.url)
     if (parsed.status === 'ok') {
       const [current] = await tabs.query(active)

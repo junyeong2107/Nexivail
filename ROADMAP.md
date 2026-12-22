@@ -18,6 +18,7 @@
 | 6 · 수익화 검토 | 방문 정보 공유에 의존하지 않는 수익화 가능성 및 운영 비용 검토 | 예정 |
 | 6.1 · 백엔드 기반 | Java 21·Spring Boot, MySQL 스키마와 통합 시험 | [로컬·GitHub Actions MySQL 통합 검증 완료](docs/PHASE_6_1_REPORT.md) |
 | 6.1.2 · 기능 안정화 | URL 검사 시점, 도메인 쓰기 대기열, MySQL 제약·권한 시험 및 장시간 결과 판정 | [로컬 검증과 출시 전 잔여 과제](docs/PHASE_6_1_2_REPORT.md) |
+| 6.1.3 · 실행 경로 검증 | 필터링 적용 확인, Worker 응답, 장시간 결과의 입력 검증 | [실행 증거 및 미검증 경로](docs/PHASE_6_1_3_REPORT.md) |
 
 Phase 5.2.1의 [확장성 검토](docs/architecture/EXTENSIBILITY_REPORT.md)는 현재 모듈 경계와 백엔드·DB·API·수익화 후보를 문서화한다. 런타임 도입과 출시 승인은 별도 검토 대상이다.
 

@@ -269,6 +269,23 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   assert.deepEqual(editor.data.domainLists.blockedDomains, blockedDomains)
   assert.deepEqual(editor.data.filtering.requested.exceptions, [])
   assert.doesNotMatch(JSON.stringify(editor), /hostname|risks?|verifiedLists/)
+  const getEnabledRulesets = chromeMock.declarativeNetRequest.getEnabledRulesets
+  chromeMock.declarativeNetRequest.getEnabledRulesets = async () => { throw Error('private DNR error') }
+  for (const [type, origin] of [['getFilteringStatus', sender], ['refreshFiltering', sender],
+    ['getDashboardProtection', sender], ['getEditorSettings', optionsSender]]) {
+    const replies = []
+    const result = await new Promise(resolve => assert.equal(listener({ type }, origin, data => {
+      replies.push(data)
+      resolve(data)
+    }), true))
+    assert.equal(result.ok, true)
+    assert.equal((result.data.filtering ?? result.data).state, 'failed')
+    assert.doesNotMatch(JSON.stringify(result), /private DNR error/)
+    await Promise.resolve()
+    assert.equal(replies.length, 1)
+  }
+  chromeMock.declarativeNetRequest.getEnabledRulesets = getEnabledRulesets
+  assert.equal((await inspect({ includeFiltering: true })).data.filtering.state, 'ready')
   assert.equal(listener({ type: 'inspectDownloads', item: {} }, sender, unexpectedResponse), undefined)
   const download = await new Promise(resolve =>
     assert.equal(listener({ type: 'inspectDownloads' }, sender, resolve), true))

@@ -52,28 +52,25 @@ const handlers = {
     return result
   }),
   async getDashboardProtection() {
-    const { protectionIntent, filteringIntent } = await settings.getSettings({
-      includeProtectionIntent: true, includeFilteringIntent: true
-    })
-    await filtering.initialize()
+    const [protectionStatus, filteringStatus] = await Promise.all([
+      settings.getSettings({ includeProtectionIntent: true }).then(({ protectionIntent }) =>
+        protection.getStatusForInspection(protectionIntent)),
+      filtering.readStatus(true)
+    ])
     return {
-      protection: await protection.getStatusForInspection(protectionIntent),
-      filtering: filtering.statusForInspection(filteringIntent, true)
+      protection: protectionStatus,
+      filtering: filteringStatus
     }
   },
   async getEditorSettings() {
-    const { domainLists, filteringIntent } = await settings.getSettings({ includeFilteringIntent: true })
-    await filtering.initialize()
-    return { domainLists, filtering: filtering.statusForInspection(filteringIntent, true) }
+    const [{ domainLists }, filteringStatus] = await Promise.all([settings.getSettings(), filtering.readStatus(true)])
+    return { domainLists, filtering: filteringStatus }
   },
   inspect: message => inspectActiveTab(chrome.tabs, settings, {
     includeDomainLists: message.includeDomainLists !== false,
     resolveProtection: protection.getStatusForInspection,
     resolveFiltering: message.includeFiltering === true
-      ? async intent => {
-          await filtering.initialize()
-          return filtering.statusForInspection(intent, message.includeExceptions === true)
-        }
+      ? () => filtering.readStatus(message.includeExceptions === true)
       : undefined
   }),
   inspectPrivacy: recorded('privacy', async (_, observe, finish) => {
@@ -106,8 +103,7 @@ const handlers = {
     observe ? (before, after, status) => observe(() => before?.valid ? filteringChanges(before, after) : ['filteringSave'],
       before?.valid ? type => filteringOutcome(status, type) : 'unverified') : undefined, message.expected)),
   refreshFiltering: recorded('filteringRefresh', async (message, observe) => {
-    await filtering.refresh()
-    const status = await filtering.readStatus(message.includeExceptions === true)
+    const status = await filtering.refresh(message.includeExceptions === true)
     observe?.(['filteringRefresh'], filteringOutcome(status))
     return status
   }),

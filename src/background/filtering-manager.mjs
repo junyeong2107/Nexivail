@@ -22,7 +22,7 @@ function exceptionRule(initiatorDomains) {
 function matchesException(rule, desired) {
   if (!desired || !rule) return !desired && !rule
   const { condition } = rule
-  return rule.priority === desired.priority && rule.action?.type === 'allow' &&
+  return rule.priority === desired.priority && rule.action?.type === 'allow' && Object.keys(rule.action).length === 1 &&
     Object.keys(condition ?? {}).length === Object.keys(desired.condition).length &&
     condition.urlFilter === FILTER_WEB.urlFilter && condition.domainType === FILTER_WEB.domainType &&
     same(condition.resourceTypes, types) && same(condition.initiatorDomains, desired.condition.initiatorDomains)
@@ -36,7 +36,7 @@ export function createFilteringManager(dnr, settings) {
   let checkedRevision = -1
   let scheduled
   let initialization
-  let forcePending = false
+  let verifyPending = false
   let last = { state: 'updating', enabled: null, settings: null }
 
   function serialize(operation) {
@@ -45,15 +45,14 @@ export function createFilteringManager(dnr, settings) {
     return result
   }
 
-  function getStatus(includeExceptions = false, desired = last.settings) {
-    const { state, enabled } = last
-    const matches = desired === last.settings || sameIntent(desired, last.settings)
-    const updating = !matches || writes || checking || forcePending || checkedRevision !== revision
+  function getStatus(includeExceptions = false) {
+    const { state, enabled, settings: desired } = last
+    const updating = writes || checking || verifyPending || checkedRevision !== revision
     return {
       state: updating ? 'updating' : state,
       enabled,
       // 이전 예외의 확인 결과는 갱신 중인 설정의 확인 결과로 재사용하지 않는다.
-      exceptionsApplied: !matches ? false : updating ? null : last.exceptionsApplied ?? null,
+      exceptionsApplied: updating ? null : last.exceptionsApplied ?? null,
       requested: desired && {
         adBlockingEnabled: desired.adBlockingEnabled,
         trackerBlockingEnabled: desired.trackerBlockingEnabled,
@@ -63,34 +62,43 @@ export function createFilteringManager(dnr, settings) {
     }
   }
 
-  function statusForInspection(desired, includeExceptions) {
-    // 2026-12-02 08:36:22 KST 기준은 마지막 이벤트의 적용 상태를 표시했다.
-    // 같은 날 09:07~09:11 KST 수정에서 현재 저장 의도와 확인 상태를 비교하도록 변경했다.
-    if (!sameIntent(desired, last.settings) && !checking && !writes && !scheduled) {
-      revision++
-      void schedule()
-    }
-    return getStatus(includeExceptions, desired)
-  }
-
-  async function reconcile(force = false) {
+  async function reconcile() {
     checking = true
     const started = revision
     let desired
     let enabled = null
     let exceptionsApplied = null
+    const publish = state => { last = { state, enabled, settings: desired ?? null, exceptionsApplied } }
+    async function stillCurrent() {
+      if (started === revision) {
+        const latest = await settings.getFilteringSettings()
+        if (started === revision && sameIntent(desired, latest)) return true
+        if (started === revision) {
+          // 알림이 오기 전에 저장값이 바뀌었어도 기존 의도를 확인 완료로 표시하지 않는다.
+          desired = latest
+          revision++
+          void schedule()
+        }
+      }
+      publish('updating')
+      return false
+    }
     try {
+      // 두 DNR 조회를 함께 수행한 뒤 Storage를 읽어 정상 상태에는 확인용 중복 읽기를 피한다.
+      const [staticRules, dynamicRules] = await Promise.allSettled([
+        Promise.resolve().then(() => dnr.getEnabledRulesets()),
+        Promise.resolve().then(() => dnr.getDynamicRules({ ruleIds: [FILTER_EXCEPTION_ID] }))
+      ])
+      if (staticRules.status === 'rejected') throw staticRules.reason
+      enabled = ids.filter(id => staticRules.value.includes(id))
       desired = await settings.getFilteringSettings()
-      if (!force && last.state === 'ready' && sameIntent(desired, last.settings)) return
-
-      const nativeIds = await dnr.getEnabledRulesets()
-      enabled = ids.filter(id => nativeIds.includes(id))
       if (started !== revision) {
-        last = { state: 'updating', enabled, settings: desired }
+        publish('updating')
         return
       }
       if (!desired.valid) {
-        const [actual] = await dnr.getDynamicRules({ ruleIds: [FILTER_EXCEPTION_ID] })
+        if (dynamicRules.status === 'rejected') throw dynamicRules.reason
+        const [actual] = dynamicRules.value
         const initiators = actual?.condition?.initiatorDomains
         const retained = initiators?.filter(host => !isPublicSuffix(host))
         // 손상 상태에서는 이미 적용된 정상 예외를 보존하고 공개 접미사만 제거한다.
@@ -99,8 +107,9 @@ export function createFilteringManager(dnr, settings) {
             removeRuleIds: [FILTER_EXCEPTION_ID],
             addRules: retained.length ? [exceptionRule(retained)] : []
           })
+          if (!await stillCurrent()) return
         }
-        last = { state: 'needsRepair', enabled, settings: desired }
+        publish(started === revision ? 'needsRepair' : 'updating')
         return
       }
 
@@ -108,60 +117,65 @@ export function createFilteringManager(dnr, settings) {
       const enableRulesetIds = requested.filter(id => !enabled.includes(id))
       const disableRulesetIds = enabled.filter(id => !requested.includes(id))
       const applyStatic = async () => {
-        if (!enableRulesetIds.length && !disableRulesetIds.length) return
+        if (!enableRulesetIds.length && !disableRulesetIds.length) return false
         await dnr.updateEnabledRulesets({ enableRulesetIds, disableRulesetIds })
         enabled = requested
+        return true
       }
 
       // 켜기 전 예외를 등록하고, 모두 끌 때에는 예외 삭제가 실패해도 먼저 끈다.
-      if (!requested.length) await applyStatic()
+      const disabledStatic = !requested.length && await applyStatic()
       const expected = requested.length && desired.exceptions.length ? exceptionRule(desired.exceptions) : null
-      const [actual] = await dnr.getDynamicRules({ ruleIds: [FILTER_EXCEPTION_ID] })
+      if (dynamicRules.status === 'rejected') throw dynamicRules.reason
+      const [actual] = dynamicRules.value
       if (started !== revision) {
-        last = { state: 'updating', enabled, settings: desired }
+        publish('updating')
         return
       }
+      let checked = false
       if (!matchesException(actual, expected)) {
         exceptionsApplied = false
         await dnr.updateDynamicRules({
           removeRuleIds: actual ? [FILTER_EXCEPTION_ID] : [],
           addRules: expected ? [expected] : []
         })
+        if (!await stillCurrent()) return
+        checked = true
       }
       exceptionsApplied = true
-      if (requested.length && started === revision) await applyStatic()
-      last = { state: started === revision ? 'ready' : 'updating', enabled, settings: desired, exceptionsApplied }
+      if (started !== revision) return publish('updating')
+      const changedStatic = requested.length > 0 && await applyStatic()
+      if ((changedStatic || (disabledStatic && !checked)) && !await stillCurrent()) return
+      publish(started === revision ? 'ready' : 'updating')
     } catch {
-      last = { state: 'failed', enabled, settings: desired ?? null, exceptionsApplied }
+      publish('failed')
     } finally {
       checking = false
       checkedRevision = started
     }
   }
 
-  function schedule(force = false) {
-    forcePending ||= force
+  function schedule(verify = false) {
+    verifyPending ||= verify
     if (!scheduled) {
       scheduled = serialize(async () => {
         scheduled = undefined
-        const verify = forcePending
-        forcePending = false
-        if (verify || checkedRevision !== revision) await reconcile(verify)
+        const shouldVerify = verifyPending || checkedRevision !== revision
+        verifyPending = false
+        if (shouldVerify) await reconcile()
       }).then(() => getStatus(true))
     }
     return scheduled
   }
 
+  async function readStatus(includeExceptions = false) {
+    await schedule(true)
+    return getStatus(includeExceptions)
+  }
+
   return {
     getStatus,
-    statusForInspection,
-    async readStatus(includeExceptions = false) {
-      try {
-        return statusForInspection(await settings.getFilteringSettings(), includeExceptions)
-      } catch {
-        return { ...getStatus(), state: 'failed', requested: null, exceptionsApplied: null }
-      }
-    },
+    readStatus,
     async initialize() {
       initialization ??= schedule().then(() => {})
       await initialization
@@ -171,7 +185,7 @@ export function createFilteringManager(dnr, settings) {
       revision++
       return schedule()
     },
-    refresh: () => schedule(true),
+    refresh: (includeExceptions = true) => readStatus(includeExceptions),
     save(value, observe, expected) {
       if (writes >= 8) return Promise.reject(Error('Too many filtering writes'))
       writes++

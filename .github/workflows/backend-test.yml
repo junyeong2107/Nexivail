@@ -6,6 +6,7 @@ on:
     paths: ['backend/**', 'database/**', '.github/workflows/backend-test.yml']
   pull_request:
     paths: ['backend/**', 'database/**', '.github/workflows/backend-test.yml']
+  workflow_dispatch:
 
 permissions:
   contents: read

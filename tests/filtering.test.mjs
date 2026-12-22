@@ -197,17 +197,76 @@ test('filtering dynamic status and form messages are available in Korean and Eng
   }
 })
 
-test('status compares fresh storage before a delayed event and distinguishes applied exceptions', async () => {
+test('verified status reconciles fresh storage before a delayed event arrives', async () => {
   const { manager, data } = fixture()
   await manager.save(change(true, false, 'site.test'))
   data.filteringSettings = { ...change(false, true), exceptions: ['new.test'] }
   const status = await manager.readStatus(true)
-  assert.equal(status.state, 'updating')
-  assert.deepEqual(status.enabled, [ads])
+  assert.equal(status.state, 'ready')
+  assert.deepEqual(status.enabled, [trackers])
   assert.deepEqual(status.requested.exceptions, ['new.test'])
-  assert.equal(status.exceptionsApplied, false)
+  assert.equal(status.exceptionsApplied, true)
   assert.deepEqual((await manager.settingsChanged()).enabled, [trackers])
   assert.equal((await manager.readStatus()).exceptionsApplied, true)
+})
+
+test('an explicit read repairs missing static and exception rules with unchanged Storage', async () => {
+  const { manager, enabled, rules, events } = fixture()
+  await manager.save(change(true, false, 'site.test'))
+  enabled.delete(ads)
+  rules.delete(FILTER_EXCEPTION_ID)
+  assert.equal((await manager.readStatus()).state, 'ready')
+  assert.ok(enabled.has(ads))
+  assert.deepEqual(rules.get(FILTER_EXCEPTION_ID).condition.initiatorDomains, ['site.test'])
+  events.length = 0
+  assert.equal((await manager.readStatus()).state, 'ready')
+  assert.deepEqual(events, [])
+})
+
+test('an external write during DNR without a Storage notification cannot confirm the old intent', async () => {
+  const { manager, dnr, data, enabled, rules } = fixture()
+  await manager.initialize()
+  const apply = dnr.updateDynamicRules
+  dnr.updateDynamicRules = async update => {
+    dnr.updateDynamicRules = apply
+    await apply(update)
+    data.filteringSettings = { ...change(false, true), exceptions: ['new.test'] }
+  }
+  let observed
+  const saved = await manager.save(change(true, false, 'old.test'), (_, __, status) => { observed = status })
+  assert.notEqual(observed.state, 'ready')
+  assert.notEqual(saved.state === 'ready' && saved.requested.adBlockingEnabled, true)
+  const current = await manager.readStatus(true)
+  assert.deepEqual(current.enabled, [trackers])
+  assert.ok(!enabled.has(ads))
+  assert.deepEqual(rules.get(FILTER_EXCEPTION_ID).condition.initiatorDomains, ['new.test'])
+})
+
+test('failed DNR read cannot reuse a ready snapshot', async () => {
+  const { manager, dnr } = fixture()
+  await manager.save(change(true, false))
+  dnr.getDynamicRules = async () => { throw Error('DNR unavailable') }
+  const status = await manager.readStatus()
+  assert.equal(status.state, 'failed')
+  assert.equal(status.exceptionsApplied, null)
+})
+
+test('a silent external write during static update schedules a correction', async () => {
+  const { manager, dnr, data, events } = fixture()
+  await manager.initialize()
+  const apply = dnr.updateEnabledRulesets
+  dnr.updateEnabledRulesets = async update => {
+    dnr.updateEnabledRulesets = apply
+    await apply(update)
+    data.filteringSettings = { ...change(false, true), exceptions: [] }
+  }
+  let observed
+  await manager.save(change(true, false), (_, __, status) => { observed = status })
+  assert.notEqual(observed.state, 'ready')
+  const current = await manager.readStatus()
+  assert.equal(current.state, 'ready')
+  assert.deepEqual(current.enabled, [trackers])
+  assert.deepEqual(events, ['static', 'static'])
 })
 
 test('PSL public and private suffixes cannot become site exceptions, including old stored rules', async () => {
