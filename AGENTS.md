@@ -1,16 +1,16 @@
 # Nexivail 작업 지침
 
-- 로컬에서 확장을 로드할 때는 `manifest.json`이 있는 `src/`를 선택한다. 분석 로직은 `src/core/`에 두고 Chrome API에 의존하지 않게 유지한다.
+- 로컬에서 확장을 로드할 때는 `manifest.json`이 있는 `extension/src/`를 선택한다. 분석 로직은 `extension/src/core/`에 두고 Chrome API에 의존하지 않게 유지한다.
 - Chrome 확장은 Manifest V3와 Chrome 내장 API로 로컬 실행한다. Phase 6.1에서 승인한 Spring Boot와 MySQL 기반은 `backend/`, `database/`에 둔다. 확장과 서버 연결, 확장 런타임 의존성 및 추가 외부 서비스 도입은 별도 범위다.
-- 백엔드의 테이블 변경은 Flyway로 관리한다. 개발·테스트 DB와 마이그레이션·실행 계정을 분리하고 비밀번호는 저장소에 올리지 않는다. 확장 프로그램 ZIP은 기존 `src/` 허용 목록으로 만든다.
+- 백엔드의 테이블 변경은 Flyway로 관리한다. 개발·테스트 DB와 마이그레이션·실행 계정을 분리하고 비밀번호는 저장소에 올리지 않는다. 확장 프로그램 ZIP은 기존 `extension/src/` 허용 목록으로 만든다.
 - 구현한 기능에 필요한 권한만 추가한다. 새 권한이 필요한 경우 사용 목적과 처리할 데이터 범위를 문서화한다.
 - 원격 실행 코드, `eval()`, 사용자 입력의 HTML 삽입을 사용하지 않는다. 비밀번호, 쿠키, 인증 토큰을 수집하지 않는다. 전체 URL을 로그, 저장소 또는 외부 통신에 포함하지 않는다.
 - 목록 일치와 규칙 기반 의심 신호를 UI에서 명확히 구분한다. 검사 실패와 미지원 상태를 안전하다는 결과로 처리하지 않는다.
 - 주요 로직에 한국어 주석을 작성하고 잘못된 입력, 권한 제한, Chrome API 실패를 처리한다.
-- UI 문자열을 바꿀 때는 `src/_locales/en/`과 `src/_locales/ko/`를 함께 갱신한다.
+- UI 문자열을 바꿀 때는 `extension/src/_locales/en/`과 `extension/src/_locales/ko/`를 함께 갱신한다.
 - Manifest에 배포용 경로나 리소스를 추가할 때는 README의 ZIP 파일 목록도 갱신한다.
 - 실제 피싱·악성 사이트에 접속하지 않는다. `.test`, 문서용 IP 또는 루프백 주소로 테스트한다.
-- 변경 후 `node --test`를 실행한다. 출시 범위나 확인 결과가 바뀌면 `ROADMAP.md`를 갱신한다.
+- 변경 후 `npm --prefix extension test`를 실행한다. 출시 범위나 확인 결과가 바뀌면 `ROADMAP.md`를 갱신한다.
 
 ## Git 작업 규칙
 

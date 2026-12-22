@@ -2,6 +2,19 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { analyze } from '../scripts/analyze-release-stability.cjs'
 import { compileProtectionRules } from '../src/core/rule-compiler.mjs'
+import { argumentsFor, validateEntries } from '../scripts/run-release-stability.cjs'
+
+test('stability runner requires an explicit ZIP hash, safe entry set and bounded workload', () => {
+  const hash = 'a'.repeat(64)
+  assert.equal(argumentsFor(['test.zip', hash, '14400', 'idle']).seconds, 14400)
+  assert.equal(argumentsFor(['test.zip', hash, '28800', 'repeated']).trial, 'repeated')
+  for (const args of [[], ['test.zip', 'broken', '3600', 'idle'], ['test.zip', hash, '28801', 'idle'],
+    ['test.zip', hash, '3600', 'scans'], ['test.zip', hash, '3600', 'idle', '--unknown']]) assert.throws(() => argumentsFor(args))
+  assert.equal(validateEntries(['manifest.json', 'popup/index.html'], ['manifest.json', 'popup/index.html']), true)
+  for (const name of ['../manifest.json', '/manifest.json', 'extension/manifest.json', 'popup/index.html']) {
+    assert.equal(validateEntries([name, 'popup/index.html'], ['manifest.json', 'popup/index.html']), false)
+  }
+})
 
 test('a timed stability run requires postflight evidence and complete sampling for resource review', () => {
   const zipSha256 = 'a'.repeat(64)
@@ -29,6 +42,7 @@ test('a timed stability run requires postflight evidence and complete sampling f
     (samples) => { samples[1].processInfo[0].cpuTime = -1 },
     (samples) => { samples[2].intervalCpuSeconds = undefined },
     (samples) => { samples[2].liveCpuSeconds = Infinity },
+    (samples) => { samples[2].intervalSeconds = 0.001 },
     (samples) => { samples[2].intervalCpuSeconds = 100000 },
     (samples) => { samples[2].memory[0].WorkingSet64 = -1 },
     (samples) => { samples[2].memory = [] },

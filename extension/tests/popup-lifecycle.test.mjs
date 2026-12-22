@@ -62,6 +62,19 @@ const tick = () => new Promise(resolve => setImmediate(resolve))
 const ready = { protection: { state: 'disabled', ruleCount: null }, filtering: { state: 'ready' } }
 const activity = entries => ({ enabled: true, count: entries.length, entries })
 
+test('legacy scan records describe analysis rather than final result delivery', async t => {
+  const { elem } = await mountPopup(t, type => type === 'getActivity' ? activity([
+    { timestamp: 60_000, type: 'download', outcome: 'success' },
+    { timestamp: 60_000, type: 'privacy', outcome: 'partial' },
+    { timestamp: 60_000, type: 'domainOn', outcome: 'success' }
+  ]) : ready)
+  await elem('button-activity').fire('click')
+  await tick()
+  assert.deepEqual(elem('activity-list').children.map(item => item.textContent.split(' · ').at(-1)), [
+    'activityScan_success', 'activityScan_partial', 'activityOutcome_success'
+  ])
+})
+
 test('URL reinspection clears a previous host and suppresses competing requests while busy', async t => {
   const inspect = []
   let writes = 0

@@ -41,7 +41,9 @@ bin/
 ### Extension packages ###
 *.zip
 *.crx
-/src/_metadata/
+/extension/src/_metadata/
+/extension/dist/
+/extension/node_modules/
 
 ### Local secrets and credentials ###
 .env

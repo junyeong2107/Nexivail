@@ -7,7 +7,6 @@ const { compileProtectionRules } = require('../src/core/rule-compiler.mjs')
 // 프로파일러는 약 30초마다 표본을 수집한다. 2개 주기를 넘는 공백과 5초 이상의 시계 차이는 별도로 표시한다.
 const gapLimit = 60_000
 const clockTolerance = 5_000
-const checkpoints = [3600, 14400, 28800]
 const [expectedRule] = compileProtectionRules(['blocked.example.test'])
 const finite = value => Number.isFinite(value) && value >= 0
 const bytes = value => Number.isSafeInteger(value) && value >= 0
@@ -63,6 +62,9 @@ function analyze(samples, status, zipHash) {
   const points = samples.filter(row => row.event === 'checkpoint')
   const last = rows.at(-1)
   const postflight = samples.find(row => row.event === 'postflight')
+  const duration = launch?.seconds ?? 28800
+  const trial = launch?.trial ?? 'active'
+  const checkpoints = [3600, 14400, 28800].filter(point => point <= duration)
   const launchTime = time(launch?.at)
   const integrity = Boolean(start && launch && typeof zipHash === 'string' && /^[a-f0-9]{64}$/.test(zipHash) && status[0] === launch &&
     status.length <= 2 && (status.length === 1 || ['complete', 'stopped', 'error'].includes(end.event)) &&
@@ -70,7 +72,10 @@ function analyze(samples, status, zipHash) {
     status.every(row => row.zipSha256 === zipHash && row.version === launch.version && row.runnerPid === launch.runnerPid &&
       finite(row.elapsedSeconds) && row.elapsedSeconds >= launch.elapsedSeconds && time(row.at) >= launchTime &&
       Math.abs(time(row.at) - launchTime - (row.elapsedSeconds - launch.elapsedSeconds) * 1000) <= clockTolerance) &&
-    start.trial === 'active' && start.mode === 'idle' && start.seconds === 28800 &&
+    Number.isSafeInteger(duration) && duration > 0 && duration <= 28800 && ['active', 'repeated'].includes(trial) &&
+    (launch.runId === undefined || (typeof launch.runId === 'string' && launch.runId.length > 0 &&
+      status.every(row => row.runId === launch.runId && row.seconds === duration && row.trial === trial))) &&
+    start.trial === trial && start.mode === 'idle' && start.seconds === duration &&
     start.elapsed === 0 && time(start.startedAt) >= launchTime && pid(start.browserPid) &&
     ![launch.profilerPid, launch.runnerPid].includes(start.browserPid) &&
     typeof start.profile === 'string' && start.profile.length > 0 && typeof start.source === 'string' && start.source.length > 0 &&
@@ -79,9 +84,10 @@ function analyze(samples, status, zipHash) {
       sameMembers(end.checkpoints, checkpoints))) &&
     [start, ...rows, ...points, ...(postflight ? [postflight] : [])].every(row =>
       row.zipSha256 === zipHash && row.versionInManifest === launch.version && row.profilerPid === launch.profilerPid &&
-      row.browserPid === start.browserPid && row.profile === start.profile && row.source === start.source) &&
+      row.browserPid === start.browserPid && row.profile === start.profile && row.source === start.source && row.runId === launch.runId) &&
     [...rows, ...points].every(row => row.startedAt === start.startedAt))
   let previous = 0
+  let previousWall = time(start?.startedAt)
   let maxGap = 0
   let gaps = 0
   let clockIssues = 0
@@ -93,6 +99,7 @@ function analyze(samples, status, zipHash) {
   let worker = false
   let observedCpu = 0
   let previousCpu = new Map()
+  const generations = new Map()
   const processes = new Map()
   for (const [index, row] of rows.entries()) {
     const gap = row.elapsed - previous
@@ -100,7 +107,11 @@ function analyze(samples, status, zipHash) {
     if (gap > gapLimit) gaps++
     maxGap = Math.max(maxGap, gap)
     previous = row.elapsed
-    if (typeof row.worker !== 'boolean' || !finite(row.intervalSeconds) || row.intervalSeconds === 0) invalidSamples++
+    const wall = time(row.sampledAt)
+    // 생산자는 밀리초 벽시계로 구간을 기록한다. 첫 구간은 시작 표본 기록과 타이머 시작 차이를 허용한다.
+    if (typeof row.worker !== 'boolean' || !finite(row.intervalSeconds) || row.intervalSeconds === 0 ||
+        !(Math.abs(wall - previousWall - row.intervalSeconds * 1000) <= (index ? 2 : 1000))) invalidSamples++
+    previousWall = wall
     if (row.worker === true) {
       workerSamples++
       if (!worker) workerAppearances++
@@ -108,15 +119,17 @@ function analyze(samples, status, zipHash) {
     worker = row.worker
     const processInfo = Array.isArray(row.processInfo) ? row.processInfo.filter(item => object(item) && pid(item.id) &&
       typeof item.type === 'string' && item.type.length > 0 && finite(item.cpuTime)) : []
-    const intervalCpu = processInfo.reduce((sum, item) =>
-      sum + (previousCpu.has(item.id) ? Math.max(0, item.cpuTime - previousCpu.get(item.id)) : 0), 0)
+    const processKey = item => start?.runId === undefined ? item.id : `${item.type}:${item.id}`
+    const intervalCpu = processInfo.reduce((sum, item) => {
+      const key = processKey(item)
+      return sum + (previousCpu.has(key) ? Math.max(0, item.cpuTime - previousCpu.get(key)) : 0)
+    }, 0)
     if ((index ? !finite(row.intervalCpuSeconds) : row.intervalCpuSeconds !== null) || !finite(row.liveCpuSeconds) ||
         (index && Math.abs(intervalCpu - row.intervalCpuSeconds) > 0.001) ||
         !processInfo.length || processInfo.length !== row.processInfo?.length ||
         new Set(processInfo.map(item => item.id)).size !== processInfo.length ||
         !sameMembers(processInfo.filter(item => item.type === 'browser').map(item => item.id), [start?.browserPid]) ||
         Math.abs(processInfo.reduce((sum, item) => sum + item.cpuTime, 0) - row.liveCpuSeconds) > 0.001) invalidCpu++
-    previousCpu = new Map(processInfo.map(item => [item.id, item.cpuTime]))
     if (finite(row.intervalCpuSeconds)) observedCpu += row.intervalCpuSeconds
     const memory = new Map((Array.isArray(row.memory) ? row.memory : []).filter(item => object(item) && pid(item.Id) &&
       bytes(item.PrivateMemorySize64) && bytes(item.WorkingSet64)).map(item => [item.Id, item]))
@@ -126,7 +139,11 @@ function analyze(samples, status, zipHash) {
         processInfo.filter(item => item.type === 'renderer').reduce((sum, item) => sum + (memory.get(item.id)?.WorkingSet64 ?? 0), 0)
           !== row.rendererWorkingSetBytes) incompleteMemory++
     for (const item of processInfo) {
-      const key = `${item.type}:${item.id}`
+      const identity = `${item.type}:${item.id}`
+      // 표본에서 사라졌다 돌아온 PID는 새 프로세스 구간으로 분리한다.
+      if (!previousCpu.has(processKey(item))) generations.set(identity, (generations.get(identity) ?? 0) + 1)
+      const generation = generations.get(identity) ?? 1
+      const key = generation === 1 ? identity : `${identity}#${generation}`
       const values = processes.get(key) ?? { type: item.type, first: row.elapsed, firstCpu: item.cpuTime, observations: 0 }
       if (values.lastCpu > item.cpuTime) invalidCpu++
       values.last = row.elapsed
@@ -146,8 +163,10 @@ function analyze(samples, status, zipHash) {
       }
       processes.set(key, values)
     }
+    previousCpu = new Map(processInfo.map(item => [processKey(item), item.cpuTime]))
   }
-  const timed = last?.event === 'complete' && points.length === checkpoints.length && checkpoints.every((point, index) =>
+  const timed = last?.event === 'complete' && last.elapsed >= duration * 1000 &&
+    last.elapsed - duration * 1000 <= gapLimit && points.length === checkpoints.length && checkpoints.every((point, index) =>
     points[index].targetSeconds === point && points[index].elapsed >= point * 1000 &&
     points[index].elapsed - point * 1000 <= gapLimit &&
     rows.some(row => row.elapsed === points[index].elapsed && row.sampledAt === points[index].sampledAt))

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,15 +13,45 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: extension
     strategy:
       matrix:
-        node: ['24.x', '26.x']
+        include:
+          - line: '24'
+            file: extension/.nvmrc
+          - line: '26'
+            version: '26.14.0'
+    name: Node ${{ matrix.line }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: ${{ matrix.version }}
+          node-version-file: ${{ matrix.file }}
           package-manager-cache: false
       - run: npm test
+      - run: node scripts/prepare-psl.mjs --check
+      - run: node scripts/prepare-filter-rules.mjs --check
+      - name: Validate the release ZIP inventory
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from zipfile import ZIP_DEFLATED, ZipFile
+          root = Path('src')
+          files = Path('package-files.txt').read_text().splitlines()
+          assert len(files) == len(set(files)) and 'manifest.json' in files
+          assert all(root.joinpath(path).is_file() and root.resolve() in root.joinpath(path).resolve().parents for path in files)
+          with TemporaryDirectory() as temp:
+              filename = Path(temp) / 'extension.zip'
+              with ZipFile(filename, 'w', ZIP_DEFLATED) as archive:
+                  for path in files:
+                      archive.write(root / path, path)
+              with ZipFile(filename) as archive:
+                  assert archive.namelist() == files
+                  assert all(archive.read(path) == (root / path).read_bytes() for path in files)
+          PY

@@ -93,6 +93,8 @@
   "activityType_filteringSave": {
     "message": "필터링 설정 저장"
   },
+  "activityScan_success": { "message": "분석 완료. 결과 전달 여부는 기록하지 않음." },
+  "activityScan_partial": { "message": "부분 분석. 결과 전달 여부는 기록하지 않음." },
   "activityOutcome_success": {
     "message": "완료"
   },

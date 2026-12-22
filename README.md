@@ -87,7 +87,7 @@ Nexivail은 현재 탭 주소를 검사하고 사용자가 선택한 호스트�
 
 1. IntelliJ IDEA에서 저장소 루트를 연다. 별도 빌드나 패키지 설치가 필요 없다.
 2. Chrome 123 이상에서 `chrome://extensions`를 열고 **개발자 모드**를 켠다.
-3. **압축해제된 확장 프로그램을 로드합니다**를 선택하고 `manifest.json`이 들어 있는 `Nexivail/src/`를 지정한다. 이전에 프로젝트 루트를 선택했다면 `src/` 경로로 다시 추가한다.
+3. **압축해제된 확장 프로그램을 로드합니다**를 선택하고 `manifest.json`이 들어 있는 `Nexivail/extension/src/`를 지정한다. 이전에 프로젝트 루트를 선택했다면 `extension/src/` 경로로 다시 추가한다.
 4. 웹 페이지를 연 다음 확장 프로그램 메뉴에서 **Nexivail**을 클릭한다. **다시 검사**는 해당 시점의 활성 탭을 확인한다.
 5. 코드를 변경한 뒤 확장 프로그램 관리 화면에서 Nexivail을 다시 로드한다.
 
@@ -168,7 +168,7 @@ HTTP와 HTTPS는 연결 방식으로 따로 표시한다. 인증 관련 단어, 
 
 ## 테스트
 
-기본 테스트 환경은 `.nvmrc`의 Node.js 24.23.0 LTS이며, 26.14.0 LTS에서도 검증했다. 저장소 루트에서 `npm test`를 실행한다. 테스트는 합성 문자열과 Chrome API 대역을 사용하며 패키지 설치나 네트워크 접속이 필요 없다. GitHub Actions는 24.x와 26.x를 모두 실행한다.
+기본 테스트 환경은 `extension/.nvmrc`의 Node.js 24.23.0 LTS이며, 26.14.0 LTS에서도 검증했다. 저장소 루트에서 `npm --prefix extension test`를 실행한다. 테스트는 합성 문자열과 Chrome API 대역을 사용하며 패키지 설치나 네트워크 접속이 필요 없다. GitHub Actions는 24.x와 26.x를 모두 실행한다.
 
 브라우저에서 직접 확인하려면 Node 터미널에서 다음 명령으로 루프백 HTTP 페이지를 실행한다.
 
@@ -188,23 +188,17 @@ node -e "require('node:http').createServer((req,res)=>res.end('Nexivail local te
 
 ## 출시
 
-웹 스토어 제출용 ZIP에는 아래 실행 파일, 정적 규칙 및 라이선스 고지를 포함한다. 저장소 루트에서 PowerShell로 실행한다.
+웹 스토어 제출용 ZIP의 실행 파일, 정적 규칙 및 라이선스 고지는 [배포 허용 목록](extension/package-files.txt)에 있다. 저장소 루트에서 PowerShell로 새 후보를 만든다.
 
 ```powershell
 New-Item -ItemType Directory -Path dist -Force | Out-Null
-tar.exe -a -cf dist/Nexivail.zip -C src manifest.json `
-  background/worker.mjs background/inspection.mjs background/rule-manager.mjs background/filtering-manager.mjs core/url-analyzer.mjs `
-  core/domain-validator.mjs core/idn.mjs core/phishing-detector.mjs core/risk-engine.mjs rules/domain-catalog.mjs `
-  core/domain-boundary.mjs core/url-structure.mjs rules/public-suffix-rules.mjs rules/risk-policy.mjs `
-  core/rule-compiler.mjs rules/protection-policy.mjs storage/settings.mjs popup/index.html popup/popup.css popup/popup.mjs `
-  rules/filtering-policy.mjs rules/ads-rules.json rules/tracker-rules.json rules/filter-data-NOTICE.txt `
-  background/privacy-inspection.mjs content/privacy-inspector.mjs core/privacy-analyzer.mjs `
-  background/activity-manager.mjs storage/activity-store.mjs `
-  _locales/en/messages.json _locales/ko/messages.json `
-  assets/icon-16.png assets/icon-32.png assets/icon-48.png assets/icon-128.png `
-  options/index.html options/options.css options/options.mjs ui/editors.mjs ui/theme.mjs `
-  background/download-inspection.mjs core/download-analyzer.mjs rules/download-policy.mjs ui/downloads.mjs
-tar.exe -tf dist/Nexivail.zip
+$zip = 'dist/Nexivail-0.5.1-phase6.1.4-dev.zip'
+if (Test-Path -LiteralPath $zip) { throw 'Use a new candidate path' }
+$files = Get-Content -LiteralPath extension/package-files.txt
+tar.exe -a -cf $zip -C extension/src @files
+if ($LASTEXITCODE -ne 0) { throw 'ZIP creation failed' }
+tar.exe -tf $zip
+Get-FileHash -LiteralPath $zip -Algorithm SHA256
 ```
 
 목록에 파일 45개가 표시되고 `manifest.json`이 ZIP 최상위에 있어야 한다. PSL 모듈의 MPL 2.0 고지와 변환 필터 데이터의 CC BY-SA 3.0 고지를 포함한다. 두 데이터의 원본과 생성기는 저장소에서 확인할 수 있다. ZIP에는 실행 리소스와 라이선스 고지만 포함한다. [PSL 출처 및 갱신 방법](docs/DEPENDENCIES.md#psl-전처리) · [필터 데이터 재현](docs/FILTER_DATA.md) · [Chrome 웹 스토어 패키지 안내](https://developer.chrome.com/docs/webstore/prepare)

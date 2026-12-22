@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createDownloadInspection, DOWNLOAD_ENABLED_KEY } from '../src/background/download-inspection.mjs'
+import { createActivityRecorder, downloadOutcome } from '../src/background/activity-manager.mjs'
 
 const now = Date.parse('2026-12-05T01:00:00.000Z')
 const item = {
@@ -99,6 +100,26 @@ test('empty results and API errors use distinct fixed codes', async () => {
   assert.deepEqual(await inspection.inspect(), { status: 'empty', items: [] })
   state.results = null
   assert.deepEqual(await inspection.inspect(), { status: 'failed' })
+})
+
+test('revocation during activity append suppresses delivery while retaining only an analysis code', async () => {
+  const { state, inspection } = fixture()
+  state.enabled = state.granted = true
+  const rows = []
+  const record = createActivityRecorder({
+    begin: async () => 'generation',
+    async append(_, events) {
+      rows.push(...events)
+      state.granted = false
+      inspection.invalidate()
+      return true
+    }
+  })
+  const result = await record((observe, finish) => inspection.inspect({
+    beforeDelivery: outcome => finish(() => observe(['download'], downloadOutcome(outcome)))
+  }), null, () => {})
+  assert.deepEqual(result, { status: 'changed' })
+  assert.deepEqual(rows, [{ type: 'download', outcome: 'success' }])
 })
 
 test('disabling in the Worker removes the permission independently of the popup', async () => {

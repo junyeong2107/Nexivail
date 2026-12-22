@@ -7,7 +7,8 @@ const { spawn, execFileSync } = require('node:child_process')
 const { once } = require('node:events')
 const { setTimeout: delay } = require('node:timers/promises')
 
-let root = path.resolve(process.env.NEX_PHASE31_SRC ?? 'src')
+const { extensionRoot, archiveSource } = require('./profile-source.cjs')
+let root = path.resolve(process.env.NEX_PHASE31_SRC ?? path.join(extensionRoot, 'src'))
 const chrome123 = process.env.NEX_PHASE31_OLD
 const executable = process.env.NEX_PHASE35_CHROME ?? chrome123 ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const parent = path.resolve(os.tmpdir())
@@ -160,8 +161,9 @@ async function idle(browser, popup, context, seconds, workload) {
     const wall = Date.now()
     const intervalSeconds = (wall - previousWall) / 1000
     let intervalCpuSeconds = 0
-    for (const { id, cpuTime } of processInfo) {
-      if (previousProcesses.has(id)) intervalCpuSeconds += Math.max(0, cpuTime - previousProcesses.get(id))
+    for (const { id, type, cpuTime } of processInfo) {
+      const key = `${type}:${id}`
+      if (previousProcesses.has(key)) intervalCpuSeconds += Math.max(0, cpuTime - previousProcesses.get(key))
     }
     const renderers = new Set(processInfo.filter(item => item.type === 'renderer').map(item => item.id))
     const sums = { chromePrivateBytes: 0, rendererWorkingSetBytes: 0 }
@@ -179,7 +181,7 @@ async function idle(browser, popup, context, seconds, workload) {
       }
     }
     report({ ...sample, event: elapsed >= seconds * 1000 ? 'complete' : 'sample' })
-    previousProcesses = new Map(processInfo.map(item => [item.id, item.cpuTime]))
+    previousProcesses = new Map(processInfo.map(item => [`${item.type}:${item.id}`, item.cpuTime]))
     previousElapsed = elapsed
     previousWall = wall
     remaining = seconds * 1000 - elapsed
@@ -281,10 +283,7 @@ async function main() {
     const commit = requestedCommit && execFileSync('git',
       ['rev-parse', '--verify', '--end-of-options', requestedCommit + '^{commit}'], { encoding: 'utf8' }).trim()
     if (commit && trial !== 'uninstalled') {
-      const archive = path.join(profile, 'source.tar')
-      execFileSync('git', ['archive', '-o', archive, commit, 'src'], { windowsHide: true })
-      execFileSync('tar.exe', ['-xf', archive, '-C', profile], { windowsHide: true })
-      root = path.join(profile, 'src')
+      root = archiveSource(commit, profile)
     }
     const manifest = trial !== 'uninstalled' && JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'))
     const environment = { commit: commit || null, source: manifest ? root : null, versionInManifest: manifest?.version ?? null,
@@ -302,16 +301,17 @@ async function main() {
     await until(() => browser.evaluate(popup.sid, "document.querySelector('#refresh')?.disabled === false"))
     const context = { ...environment, browser: version, trial, ready: performance.now() - start,
       profilerPid: process.pid, browserPid: browser.process.pid,
-      zipSha256: process.env.NEX_PHASE35_ZIP_SHA256 ?? null }
+      zipSha256: process.env.NEX_PHASE35_ZIP_SHA256 ?? null, runId: process.env.NEX_PHASE35_RUN_ID }
     const send = (type, value, target = popup) => browser.evaluate(target.sid,
       'chrome.runtime.sendMessage(' + JSON.stringify({ type, value }) + ')', 30000)
     if (mode === 'idle') {
       if (trial === 'active' || trial === 'repeated') {
         assert((await send('setDomainLists', { blockedDomains: 'blocked.example.test', exceptionDomains: '' })).ok)
         assert.equal((await send('setProtectionEnabled', true)).data.state, 'active')
-        assert.equal((await send('setFilteringSettings', {
+        assert((await send('setFilteringSettings', {
           adBlockingEnabled: true, trackerBlockingEnabled: true, exceptions: ''
-        })).data.state, 'ready')
+        })).ok)
+        await until(async () => (await send('getDashboardProtection')).data?.filtering.state === 'ready')
       }
       if (trial === 'download-ready' || trial === 'scans') {
         assert(manifest.permissions.includes('downloads'), 'Use a disposable native Downloads fixture')
@@ -340,14 +340,18 @@ async function main() {
             if (page) {
               assert.equal((await send('inspectPrivacy', undefined, target)).data.status, 'complete')
               assert(['complete', 'empty'].includes((await send('inspectDownloads', undefined, target)).data.status))
-            } else assert((await send('inspect', undefined, target)).ok)
+            } else {
+              const status = (await send('getDashboardProtection', undefined, target)).data
+              assert.equal(status?.protection.state, 'active')
+              assert.equal(status.filtering.state, 'ready')
+            }
           }
         } finally {
           await browser.call('Target.closeTarget', { targetId: target.targetId })
         }
       } : undefined
       const complete = await idle(browser, popup, context, seconds, workload)
-      if (complete && trial === 'active') {
+      if (complete && (trial === 'active' || trial === 'repeated')) {
         const workerWasIdle = !await browser.worker()
         const target = await browser.tab('chrome-extension://' + id + '/popup/index.html')
         try {

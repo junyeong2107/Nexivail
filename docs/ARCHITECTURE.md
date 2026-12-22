@@ -6,7 +6,7 @@ Nexivail은 활성 탭 URL 검사, 정확 호스트 단위의 실시간 도메�
 
 ```text
 Nexivail/
-  src/                       Chrome 확장 로드 경로
+  extension/src/                       Chrome 확장 로드 경로
     manifest.json            Manifest V3 진입점과 권한
     background/              Service Worker, 활성 탭 검사, 메시지와 DNR 동기화
     popup/                   검사 결과와 간단한 설정 화면
@@ -25,9 +25,13 @@ Nexivail/
     storage/                 설정 기본값, 검증 및 로컬 저장
     assets/                  아이콘과 공용 디자인 리소스 예정
     _locales/{en,ko}/        Chrome i18n 문자열
-  tests/                     Node 기본 테스트
-  scripts/                   PSL 및 필터 빌드 도구
-  vendor/easylist/           필터 변환용 원본과 해시
+  extension/tests/                     Node 기본 테스트
+  extension/scripts/                   PSL 및 필터 빌드 도구
+  extension/vendor/easylist/           필터 변환용 원본과 해시
+  extension/package.json     Node 테스트 진입점
+  extension/package-files.txt  ZIP 허용 목록
+  backend/                   Java·Gradle·Flyway 실행 단위
+  database/                  스키마 설치와 계정 운영 문서
   docs/                      설계 및 기술 문서
   README.md                  프로젝트 소개와 설치 방법
   AGENTS.md                  저장소 개발 지침
@@ -37,11 +41,11 @@ Nexivail/
 
 팝업이 요청하면 Service Worker가 활성 탭과 설정을 동시에 조회한 뒤 URL을 한 번 정규화해 기본 검사와 위험 엔진에 전달한다. Chrome이 현재 주소와 다른 대기 중 탐색 주소를 제공하면 유효한 검사 결과를 표시하지 않는다. 위험 엔진은 PSL 경계, URL 구조, 사칭 문맥과 도메인 목록 결과를 분석 결과로 통합한다. 팝업에는 호스트, 스킴, 등록 가능 도메인, 점수와 수준, 검사 범위, 개별 근거, 목록 일치 및 편집용 설정을 전달한다. 최대 4,096자 범위에서 경로를 분석하며 쿼리·프래그먼트 내용은 분석하지 않는다. 전체 URL, 경로 데이터와 인증 값은 팝업 결과, 저장소 또는 외부 전송에 포함하지 않는다. Worker는 검사 이력을 보관하지 않으며 재시작할 때 Chrome Storage에서 설정을 다시 읽는다. 설정 초기화는 읽을 때 기본값을 적용하는 방식이라 업데이트 시 사용자 설정을 덮어쓰지 않는다.
 
-Chrome에서 압축 해제된 확장을 로드할 때 `src/`를 선택한다. 팝업은 메시지로 검사를 요청하고, Worker가 `src/core/`의 URL 분석 모듈을 호출한다. 「호스트 의심 신호 표시」 스위치는 IP 주소 및 퓨니코드 신호에 적용한다. HTTP 및 URL 사용자 정보 포함 여부는 항상 검사한다.
+Chrome에서 압축 해제된 확장을 로드할 때 `extension/src/`를 선택한다. 팝업은 메시지로 검사를 요청하고, Worker가 `extension/src/core/`의 URL 분석 모듈을 호출한다. 「호스트 의심 신호 표시」 스위치는 IP 주소 및 퓨니코드 신호에 적용한다. HTTP 및 URL 사용자 정보 포함 여부는 항상 검사한다.
 
 Worker는 같은 확장의 팝업 URL에서 보낸 허용된 문자열 메시지만 수신한다. 확장 페이지와 Worker에는 로컬 스크립트만 허용하는 CSP를 적용하고 객체 로드, 스크립트 연결, 베이스 URL 지정과 기본 폼 전송을 제한한다. 요청별 차단은 Chrome의 DNR이 담당하며 Worker는 네트워크 감시 이벤트와 활동 기록을 사용하지 않는다.
 
-`getSettings()`가 표시 옵션과 도메인 목록을 일괄 읽는다. 검증한 Set은 저장 목록과 동일할 때 같은 Worker에서 재사용하며, 팝업에 보내는 분석 응답에는 Set이 포함되지 않는다. 최초 팝업 열기와 목록 저장에는 편집 가능한 배열을 반환한다. Worker 재실행 시 저장 데이터를 다시 읽고 검증한다. 호스트 목록은 정확한 호스트끼리 비교하며 PSL 경계는 별도의 분석 정보다. 점수와 수준 기준은 `src/rules/risk-policy.mjs`에 있다.
+`getSettings()`가 표시 옵션과 도메인 목록을 일괄 읽는다. 검증한 Set은 저장 목록과 동일할 때 같은 Worker에서 재사용하며, 팝업에 보내는 분석 응답에는 Set이 포함되지 않는다. 최초 팝업 열기와 목록 저장에는 편집 가능한 배열을 반환한다. Worker 재실행 시 저장 데이터를 다시 읽고 검증한다. 호스트 목록은 정확한 호스트끼리 비교하며 PSL 경계는 별도의 분석 정보다. 점수와 수준 기준은 `extension/src/rules/risk-policy.mjs`에 있다.
 
 ## 실시간 네트워크 차단
 

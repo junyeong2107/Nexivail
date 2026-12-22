@@ -7,7 +7,8 @@ const { spawn, execFileSync } = require('node:child_process')
 const { once } = require('node:events')
 const { setTimeout: delay } = require('node:timers/promises')
 
-const source = path.resolve('src')
+const { extensionRoot, repoRoot } = require('./profile-source.cjs')
+const source = path.join(extensionRoot, 'src')
 const chrome123 = process.env.NEX_PHASE41_CHROME
 const parent = path.resolve(os.tmpdir())
 const prefix = 'nexivail-phase41-profile-'
@@ -416,7 +417,7 @@ main().catch(error => {
 
 async function smoke(browser, id) {
   const server = await fixture()
-  const screenshots = path.resolve(process.env.NEX_PHASE41_SCREENSHOTS ?? 'docs/screenshots/phase-4-1')
+  const screenshots = path.resolve(process.env.NEX_PHASE41_SCREENSHOTS ?? path.join(repoRoot, 'docs/screenshots/phase-4-1'))
   const captured = []
   const capture = async (sid, name, options = false) => {
     if (process.env.NEX_PHASE41_SKIP_SCREENSHOTS === '1') return

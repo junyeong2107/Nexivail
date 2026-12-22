@@ -30,11 +30,17 @@ export function filteringOutcome({ state, enabled, exceptionsApplied }, type) {
   return state === 'failed' ? 'failed' : 'unverified'
 }
 
+// 검사 기록의 완료 코드는 내부 분석 시점을 뜻한다. App의 최종 전달 여부는 별도 검사 응답으로 판단한다.
 export function privacyOutcome({ status }) {
   if (status === 'complete') return 'success'
   if (status === 'partial') return 'partial'
   if (status === 'denied' || status === 'failed') return 'failed'
   return status === 'busy' ? 'pending' : 'unverified'
+}
+
+export function downloadOutcome({ status }) {
+  if (status === 'complete' || status === 'empty') return 'success'
+  if (status === 'partial' || status === 'failed') return status
 }
 
 export function createActivityRecorder(store) {

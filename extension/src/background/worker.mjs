@@ -3,7 +3,7 @@ import { createPrivacyInspection } from './privacy-inspection.mjs'
 import { createDownloadInspection, DOWNLOAD_ENABLED_KEY } from './download-inspection.mjs'
 import { createRuleManager } from './rule-manager.mjs'
 import { createFilteringManager } from './filtering-manager.mjs'
-import { createActivityRecorder, domainListChanges, filteringChanges, filteringOutcome, privacyOutcome, protectionOutcome } from './activity-manager.mjs'
+import { createActivityRecorder, domainListChanges, downloadOutcome, filteringChanges, filteringOutcome, privacyOutcome, protectionOutcome } from './activity-manager.mjs'
 import { createActivityStore } from '../storage/activity-store.mjs'
 import { createSettingsStore, FILTERING_SETTINGS_KEY, PROTECTION_AWAITING_LISTS_KEY, PROTECTION_ENABLED_KEY } from '../storage/settings.mjs'
 
@@ -31,16 +31,13 @@ const popupUrl = chrome.runtime.getURL('popup/index.html')
 const optionsUrl = chrome.runtime.getURL('options/index.html')
 const optionsMessages = new Set(['getEditorSettings', 'setDomainLists', 'setFilteringSettings'])
 const downloadMessages = new Set(['getDownloadStatus', 'setDownloadEnabled', 'inspectDownloads'])
-const downloadOutcomes = {
-  complete: 'success', empty: 'success', partial: 'partial', failed: 'failed'
-}
 const handlers = {
   getDownloadStatus: () => download.status(),
   setDownloadEnabled: message => download.setEnabled(message.value),
   inspectDownloads: recorded(null, async (_, observe, finish) => {
     let deliveryStarted = false
     const recordResult = result => {
-      const outcome = downloadOutcomes[result.status]
+      const outcome = downloadOutcome(result)
       if (outcome) observe(['download'], outcome)
     }
     const result = await download.inspect({ beforeDelivery: result => {

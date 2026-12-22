@@ -3,7 +3,7 @@
 | 항목 | 현재 선택 |
 | --- | --- |
 | 브라우저 런타임 | Chrome MV3와 브라우저 기본 API, ES Modules. 외부 npm 라이브러리, 서버, DB, 원격 실행 코드는 없다. |
-| 테스트 | 공식 Windows x64 배포본 Node.js 24.23.0과 26.14.0에서 `node --test`를 실행했다. 다운로드는 각 릴리스의 SHA-256 목록과 대조했다. `.nvmrc`는 24.23.0, CI는 24.x·26.x 최신 패치를 사용한다. [공식 배포 인덱스](https://nodejs.org/dist/index.json) |
+| 테스트 | 공식 Windows x64 배포본 Node.js 24.23.0과 26.14.0에서 `node --test`를 실행했다. 다운로드는 각 릴리스의 SHA-256 목록과 대조했다. CI는 `extension/.nvmrc`의 24.23.0과 매트릭스의 26.14.0을 사용한다. [공식 배포 인덱스](https://nodejs.org/dist/index.json) |
 | CI | 공식 GitHub Actions checkout v7.0.1과 setup-node v7.1.0을 커밋 SHA로 고정했다. 읽기 전용 권한으로 `npm test`를 실행한다. npm 패키지 설치는 필요 없다. [checkout](https://github.com/actions/checkout/releases/tag/v7.0.1) · [setup-node](https://github.com/actions/setup-node/releases/tag/v7.1.0) |
 | PSL | 공식 2026-11-29 스냅샷의 ICANN·PRIVATE 규칙을 전처리하여 번들한다. MPL 2.0은 상업적 이용을 허용하며 해당 소스와 고지를 유지한다. [공식 배포](https://publicsuffix.org/list/) · [MPL 2.0](https://www.mozilla.org/MPL/2.0/) |
 | 알려진 위험 도메인 | 검증·라이선스가 확인된 위협 피드가 없어 배포 목록은 비어 있다. PSL은 도메인 경계 데이터다. |
@@ -13,8 +13,8 @@
 
 공개용 제3자 데이터 ZIP에 대응 소스, 두 생성 스크립트와 검증값을 준비했다. [라이선스 페이지](store/public-policy/licenses.html) · [오프라인 재현과 SHA-256](store/public-policy/reproduce.txt)
 
-- 원본은 [public-suffix-list.mjs](../src/rules/public-suffix-list.mjs), 변환 코드는 [prepare-psl.mjs](../scripts/prepare-psl.mjs), 배포에 포함되는 소스는 [public-suffix-rules.mjs](../src/rules/public-suffix-rules.mjs)에 있다. 변환 결과는 정규화된 ASCII 목록과 원본 버전·커밋·SHA-256 및 MPL 2.0 고지를 포함한다.
-- 갱신할 때 공식 배포의 UTF-8 원본과 ICANN·PRIVATE 구간을 확인하고, 기존 모듈의 템플릿 헤더 다음에 원본을 교체한다. 템플릿을 닫거나 보간할 수 있는 문자가 없는지 먼저 확인한다. `node scripts/prepare-psl.mjs`로 번들을 생성하고 상류 원본 SHA-256과 생성 모듈의 값을 대조한다. `node --test`는 전처리 결과가 재현되는지 확인한다. [Phase 2 보고서의 스냅샷 정보](PHASE_2_REPORT.md#psl-출처-버전과-갱신)
+- 원본은 [public-suffix-list.mjs](../extension/src/rules/public-suffix-list.mjs), 변환 코드는 [prepare-psl.mjs](../extension/scripts/prepare-psl.mjs), 배포에 포함되는 소스는 [public-suffix-rules.mjs](../extension/src/rules/public-suffix-rules.mjs)에 있다. 변환 결과는 정규화된 ASCII 목록과 원본 버전·커밋·SHA-256 및 MPL 2.0 고지를 포함한다.
+- 갱신할 때 공식 배포의 UTF-8 원본과 ICANN·PRIVATE 구간을 확인하고, 기존 모듈의 템플릿 헤더 다음에 원본을 교체한다. 템플릿을 닫거나 보간할 수 있는 문자가 없는지 먼저 확인한다. `node extension/scripts/prepare-psl.mjs`로 번들을 생성하고 상류 원본 SHA-256과 생성 모듈의 값을 대조한다. `npm --prefix extension test`는 전처리 결과가 재현되는지 확인한다. [Phase 2 보고서의 스냅샷 정보](PHASE_2_REPORT.md#psl-출처-버전과-갱신)
 
 ## Unicode 및 Punycode
 

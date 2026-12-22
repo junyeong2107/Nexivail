@@ -93,6 +93,8 @@
   "activityType_filteringSave": {
     "message": "Save filtering settings"
   },
+  "activityScan_success": { "message": "Analysis finished. Result delivery is not tracked." },
+  "activityScan_partial": { "message": "Partial analysis. Result delivery is not tracked." },
   "activityOutcome_success": {
     "message": "Completed"
   },

@@ -255,7 +255,8 @@ test('worker only accepts expected popup messages and keeps browser errors priva
   assert.equal(compact.data.filtering.requested.exceptions, undefined)
   assert.equal(compact.data.filtering.requested.valid, undefined)
   assert.equal(compact.data.filtering.state, 'ready')
-  assert.equal(ruleReads, 1)
+  // 최초 확인과 이후 일반 검사 네 번에서 실제 브라우저 규칙을 읽는다.
+  assert.equal(ruleReads, 5)
   const optionsSender = { id, url: `chrome-extension://${id}/options/index.html` }
   for (const type of ['inspect', 'inspectPrivacy', 'getActivity', 'setHostSignals', 'getDashboardProtection',
     'getDownloadStatus', 'inspectDownloads', 'setDownloadEnabled']) {

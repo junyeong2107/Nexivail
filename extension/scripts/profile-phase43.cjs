@@ -3,6 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
+const { extensionRoot, repoRoot, archiveSource } = require('./profile-source.cjs')
 
 if (process.env.NEX_PHASE43_CHROME) process.env.NEX_PHASE42_CHROME = process.env.NEX_PHASE43_CHROME
 const {
@@ -20,16 +21,13 @@ const snapshotHost = 'google.com.account-verify-security.long-customer-support-n
 const q = JSON.stringify
 const closeTab = (browser, tab) => browser.call('Target.closeTarget', { targetId: tab.targetId })
 const hasDownloads = label => label !== historical[0] && label !== historical[1]
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8', windowsHide: true }).trim()
+const git = (...args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', windowsHide: true }).trim()
 const revision = ref => git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}')
 
 function archive(work, label) {
   const target = path.join(work, label)
   fs.mkdirSync(target, { recursive: true })
-  const bundle = path.join(target, 'source.tar')
-  execFileSync('git', ['archive', '-o', bundle, label, 'src'], { windowsHide: true })
-  execFileSync('tar.exe', ['-xf', bundle, '-C', target], { windowsHide: true })
-  return path.join(target, 'src')
+  return archiveSource(label, target)
 }
 
 function copyFixture(work, source, label, round, screenshot) {
@@ -119,7 +117,7 @@ async function inBrowser(extension, run) {
 }
 
 async function capture(browser, popup, name) {
-  const folder = path.resolve(process.env.NEX_PHASE43_SCREENSHOTS ?? 'docs/screenshots/phase-4-3')
+  const folder = path.resolve(process.env.NEX_PHASE43_SCREENSHOTS ?? path.join(repoRoot, 'docs/screenshots/phase-4-3'))
   fs.mkdirSync(folder, { recursive: true })
   await browser.call('Page.bringToFront', {}, popup.sid)
   await browser.call('Emulation.setDeviceMetricsOverride', {
@@ -187,7 +185,7 @@ async function main() {
   const fixture = await startFixture({ privacy: true })
   try {
     const origin = 'http://localhost:' + fixture.address().port
-    const candidate = path.resolve(sourceOverride ?? 'src')
+    const candidate = path.resolve(sourceOverride ?? path.join(extensionRoot, 'src'))
     if (mode === 'mock') {
       report(await inBrowser(candidate, (browser, id) =>
         packagedScenario(browser, id, origin, true, { closeBeforeRelease: true })))

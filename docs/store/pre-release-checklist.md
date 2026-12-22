@@ -52,7 +52,7 @@ node -e "require('node:http').createServer((req,res)=>{if(req.url==='/file'){res
 1. 별도 공개 정적 호스팅 대상으로 [public-policy](public-policy/)의 두 정책 HTML, 라이선스 HTML, 재현 절차와 제3자 데이터 ZIP만 준비한다.
 2. 승인받은 운영자명, 문의처, 시행일과 공개 정책 URL을 두 언어에 반영하고 초안 표시를 정리한다. 실제 배포는 운영자의 별도 승인을 받은 뒤 진행한다.
 3. 게시 후 로그인하지 않은 브라우저에서 두 정책과 라이선스 페이지가 열리고 ZIP을 내려받을 수 있는지 확인한다. 공개 ZIP의 해시를 보고서와 대조한다.
-4. 확인한 최종 라이선스 및 소스 공개 주소를 배포용 `src/rules/filter-data-NOTICE.txt`에 반영한다. 45개 허용 목록으로 배포 ZIP을 다시 만들고 파일별 해시와 최종 SHA-256을 대조한다.
+4. 확인한 최종 라이선스 및 소스 공개 주소를 배포용 `extension/src/rules/filter-data-NOTICE.txt`에 반영한다. 45개 허용 목록으로 배포 ZIP을 다시 만들고 파일별 해시와 최종 SHA-256을 대조한다.
 
 ## 정상 공개 사이트 확인
 
@@ -60,7 +60,9 @@ node -e "require('node:http').createServer((req,res)=>{if(req.url==='/file'){res
 
 ## 장시간 시험
 
-원본 로그를 유지한 채 `node scripts/analyze-release-stability.cjs <실행-디렉터리>`로 검사한다. ZIP·세션 일치, 체크포인트 지연, 60초를 넘는 표본 공백, 5초를 넘는 경과 시각 오차, 누락된 메모리 표본과 DNR 사후 결과를 확인한다. `readyForResourceReview`를 받으면 처음·끝·최대 전용 메모리 및 작업 집합, 샘플에서 확인한 Worker 활성화, 시간당 구간 CPU와 같은 조건의 기준군을 비교한다. 비교 근거가 부족하면 자원 안정성은 미검증으로 남긴다. 구간 CPU는 두 연속 표본에 모두 있는 프로세스에 한정되며 브라우저 전체 메모리는 확장 단독 사용량과 구분한다. 유휴군 결과와 반복 작업군 결과는 따로 기록한다.
+Phase 6.1.4 후보 시험은 PowerShell에서 `extension/scripts/start-release-stability.ps1 -Zip <후보ZIP> -Sha256 <검증한SHA256> -Seconds 28800 -Mode idle`로 시작한다. 반복 사용군은 `-Mode repeated`로 따로 실행한다. 3,600초 또는 14,400초의 유휴 시험도 같은 실행기를 사용한다. 28,800초 연속 유휴 시험의 1·4시간 체크포인트는 독립 실행과 구분한다. 잠금 복구 옵션은 기록된 실행기와 프로파일러 PID가 모두 종료된 경우에만 사용하며 이전 잠금 파일은 보존한다. 자원 판정은 동일 버전·환경의 비교군과 표본 연속성, CPU·메모리 추세 및 사후 차단을 함께 검토한다.
+
+원본 로그를 유지한 채 `node extension/scripts/analyze-release-stability.cjs <실행-디렉터리>`로 검사한다. ZIP·세션 일치, 체크포인트 지연, 60초를 넘는 표본 공백, 5초를 넘는 경과 시각 오차, 누락된 메모리 표본과 DNR 사후 결과를 확인한다. `readyForResourceReview`를 받으면 처음·끝·최대 전용 메모리 및 작업 집합, 샘플에서 확인한 Worker 활성화, 시간당 구간 CPU와 같은 조건의 기준군을 비교한다. 비교 근거가 부족하면 자원 안정성은 미검증으로 남긴다. 구간 CPU는 두 연속 표본에 모두 있는 프로세스에 한정되며 브라우저 전체 메모리는 확장 단독 사용량과 구분한다. 유휴군 결과와 반복 작업군 결과는 따로 기록한다.
 
 최종 후보의 압축을 푼 디렉터리를 지정한다. 각 시험의 JSONL은 새 경로를 사용한다. 아래 명령이 끝나면 마지막 행의 `event`가 `complete`이고 `elapsed`가 예정 밀리초 이상인지 확인한다. 시험 전원·절전 상태와 저장 공간을 확인하고 성능 측정은 한 번에 하나씩 실행한다.
 
@@ -69,7 +71,7 @@ $env:NEX_PHASE31_SRC = 'C:\path\to\unpacked-release'
 $env:NEX_PHASE35_STATE = 'active'
 $seconds = 3600
 $env:NEX_PHASE35_OUTPUT = Join-Path $env:TEMP 'nexivail-release-active-1h.jsonl'
-node scripts/profile-phase35.cjs idle $seconds
+node extension/scripts/profile-phase35.cjs idle $seconds
 $last = Get-Content $env:NEX_PHASE35_OUTPUT -Tail 1 | ConvertFrom-Json
 $last | Select-Object event, elapsed, startedAt, sampledAt, browser, profile
 ```
@@ -83,7 +85,7 @@ $last | Select-Object event, elapsed, startedAt, sampledAt, browser, profile
 ```powershell
 $env:NEX_PHASE31_SRC = 'C:\path\to\unpacked-release'
 $env:NEX_PHASE35_STATE = 'off'
-node scripts/profile-phase35.cjs idle 3600 | Tee-Object phase51-off-1h.jsonl
+node extension/scripts/profile-phase35.cjs idle 3600 | Tee-Object phase51-off-1h.jsonl
 ```
 
 | 군 | 실행 설정 |

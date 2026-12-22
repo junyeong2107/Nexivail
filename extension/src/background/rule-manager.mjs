@@ -50,6 +50,7 @@ export function createRuleManager(dnr, settings) {
   let writes = 0
   let writing = false
   let initialized = false
+  let compiled
 
   function serialize(operation) {
     pending++
@@ -73,14 +74,14 @@ export function createRuleManager(dnr, settings) {
       return saved
     } catch (error) {
       // 쓰기가 실패해도 그 사이에 받은 외부 변경은 새로 확인한다.
-      if (startedAt !== revision) schedule(false)
+      if (startedAt !== revision) schedule()
       throw error
     } finally {
       writing = false
     }
   }
 
-  async function reconcile(force = false) {
+  async function reconcile() {
     let startedAt = revision
     let intent
     let state = 'unverified'
@@ -98,6 +99,8 @@ export function createRuleManager(dnr, settings) {
       return status
     }
     try {
+      // 저장 의도가 같아도 다른 Chrome 실행에서 실제 규칙이 달라질 수 있다.
+      let current = await dnr.getDynamicRules()
       intent = await settings.getProtectionSettings()
       if (startedAt !== revision) return result()
 
@@ -114,17 +117,13 @@ export function createRuleManager(dnr, settings) {
         intent = await settings.getProtectionSettings()
         if (startedAt !== revision ||
             (intent.enabled === true && intent.listsPresent && intent.awaitingLists !== false)) return result()
+        current = await dnr.getDynamicRules()
       }
-      // 저장 원본을 확인한 뒤 이미 일치가 확인된 정책이면 Chrome 규칙을 다시 읽거나 만들지 않는다.
-      if (!force && sameIntent(last?.intent, intent) &&
-          ['active', 'enabledEmpty', 'disabled'].includes(last.status.state)) return last.status
-
-      const current = await dnr.getDynamicRules()
       const own = []
       let foreignRegex = 0
       for (const rule of current) {
         if (isProtectionRuleId(rule.id)) own.push(rule)
-        else if (rule.condition.regexFilter) foreignRegex++
+        else if (rule.condition?.regexFilter) foreignRegex++
       }
       ruleCount = own.length
       if (startedAt !== revision) return result()
@@ -142,14 +141,17 @@ export function createRuleManager(dnr, settings) {
         (dnr.MAX_NUMBER_OF_DYNAMIC_RULES ?? MAX_DYNAMIC_RULES) - (current.length - own.length),
         (dnr.MAX_NUMBER_OF_REGEX_RULES ?? MAX_REGEX_RULES) - foreignRegex
       )
-      const hosts = desiredEnabled
-        ? selectProtectionHosts(verifiedLists.blocked.domains, verifiedLists.exceptions.domains, known.domains, capacity)
-        : []
+      // 동일한 검증 목록의 컴파일만 재사용한다. 실제 DNR 조회와 용량 계산은 매번 수행한다.
+      if (desiredEnabled && (compiled?.lists !== verifiedLists || compiled.capacity !== capacity)) {
+        const hosts = selectProtectionHosts(verifiedLists.blocked.domains, verifiedLists.exceptions.domains, known.domains, capacity)
+        compiled = { lists: verifiedLists, capacity, hosts, rules: hosts && compileProtectionRules(hosts) }
+      }
+      const hosts = desiredEnabled ? compiled.hosts : []
       if (hosts === null) {
         state = 'quotaExceeded'
         return result()
       }
-      const wanted = hosts.length ? compileProtectionRules(hosts) : []
+      const wanted = desiredEnabled ? compiled.rules : []
       const wantedById = new Map(wanted.map(rule => [rule.id, rule]))
       const removeRuleIds = []
       for (const rule of own) {
@@ -183,6 +185,11 @@ export function createRuleManager(dnr, settings) {
         }
       }
       // 변경을 확인한 뒤 기존 스냅샷의 규칙을 제출하거나 정상 상태로 표시하지 않는다.
+      if (representatives.length && !sameIntent(intent, await settings.getProtectionSettings())) {
+        schedule()
+        intent = undefined
+        return result()
+      }
       if (startedAt !== revision) return result()
       if (addRules.length || removeRuleIds.length) {
         state = 'updateFailed'
@@ -192,7 +199,7 @@ export function createRuleManager(dnr, settings) {
         state = 'unverified'
         if (startedAt === revision && !sameIntent(intent, await settings.getProtectionSettings())) {
           // DNR 실행 중 저장값이 바뀌었지만 변경 이벤트가 늦게 도착할 수 있다.
-          schedule(false)
+          schedule()
           intent = undefined
           return result()
         }
@@ -209,24 +216,18 @@ export function createRuleManager(dnr, settings) {
     return result()
   }
 
-  function schedule(force) {
-    if (scheduled) {
-      scheduled.force ||= force
-      return scheduled.job
-    }
-    const request = { force }
-    scheduled = request
-    request.job = serialize(() => {
+  function schedule() {
+    scheduled ??= serialize(() => {
       scheduled = undefined
-      return reconcile(request.force)
+      return reconcile()
     })
-    return request.job
+    return scheduled
   }
 
   function initialize() {
     if (initialized) return tail.then(() => last?.status)
     initialized = true
-    return schedule(true)
+    return schedule()
   }
 
   function updatingState(intent) {
@@ -236,30 +237,36 @@ export function createRuleManager(dnr, settings) {
     }
   }
 
-  async function getStatus() {
+  async function pendingStatus() {
     await tail
-    return pending ? updatingState() : (last?.status ?? initialize())
+    return pending ? updatingState() : last?.status
+  }
+
+  async function getStatus() {
+    if (pending) return pendingStatus()
+    const status = await schedule()
+    return pending ? updatingState() : status
   }
 
   return {
     initialize,
-    refresh: () => schedule(true),
+    refresh: schedule,
     settingsChanged() {
       revision++
       // 저장 대기 중에 받은 알림은 해당 쓰기 직후의 Storage 읽기에 합친다.
-      if (!writing) return schedule(false)
+      if (!writing) return schedule()
     },
     getStatus,
     async getStatusForInspection(intent) {
-      if (pending && last) return updatingState(intent)
-      const status = await getStatus()
-      if (pending) return updatingState(intent)
+      if (writes && last) return updatingState(intent)
       if (last?.intent && !sameIntent(last.intent, intent)) {
         // 아직 변경 알림을 못 받았어도 다른 설정의 적용 결과를 표시하지 않는다.
-        schedule(false)
+        schedule()
         return updatingState(intent)
       }
-      return last?.status ?? status
+      const status = await getStatus()
+      if (pending || (last?.intent && !sameIntent(last.intent, intent))) return updatingState(intent)
+      return status
     },
     setEnabled(value, observe) {
       if (typeof value !== 'boolean') return Promise.reject(new TypeError('protectionEnabled must be a boolean'))
@@ -273,7 +280,7 @@ export function createRuleManager(dnr, settings) {
         await writeIntent(() => settings.setProtectionEnabled(value, allowInitialEmpty))
         const status = await reconcile()
         observe?.(saved, value, status.desiredEnabled === value ? status : { state: 'unverified' })
-      }, !value).then(result => result ?? getStatus())
+      }, !value).then(result => result ?? pendingStatus())
     },
     setDomainLists(value, observe, expected) {
       return queueWrite(async () => {

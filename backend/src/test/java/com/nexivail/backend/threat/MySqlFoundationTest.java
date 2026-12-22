@@ -6,6 +6,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.sql.SQLException;
+import java.sql.DriverManager;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -74,6 +75,32 @@ class MySqlFoundationTest {
         String value = System.getenv(name);
         if (value == null || value.isBlank()) throw new IllegalStateException("Missing " + name);
         return value;
+    }
+
+    @Test
+    void upgradesAnIsolatedV1SchemaAndRetainsAccountData() throws SQLException {
+        // 통합 구성에서 검증된 루프백 URL의 스키마명만 바꾼다. 일반 시험 DB는 비우지 않는다.
+        var config = configuration();
+        String url = ((String) config.get("spring.flyway.url"))
+                .replaceFirst("/nexivail_test(?=\\?|$)", "/nexivail_upgrade_test");
+        String user = (String) config.get("spring.flyway.user");
+        String password = (String) config.get("spring.flyway.password");
+        var v1 = Flyway.configure().dataSource(url, user, password).target("1").load();
+        assertThat(v1.info().applied()).as("Dedicated upgrade fixture must be empty").isEmpty();
+        assertThat(v1.migrate().migrationsExecuted).isEqualTo(1);
+        try (var connection = DriverManager.getConnection(url, user, password);
+                var sql = connection.createStatement()) {
+            sql.executeUpdate("INSERT INTO users(issuer,subject) VALUES ('nexivail-test','upgrade-fixture')");
+            var current = Flyway.configure().dataSource(url, user, password).load();
+            assertThat(current.migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(current.info().applied()).hasSize(2);
+            try (var results = sql.executeQuery("SELECT subject FROM users WHERE issuer='nexivail-test'")) {
+                assertThat(results.next()).isTrue();
+                assertThat(results.getString(1)).isEqualTo("upgrade-fixture");
+                assertThat(results.next()).isFalse();
+            }
+            assertThat(current.migrate().migrationsExecuted).isZero();
+        }
     }
 
     @Test

@@ -7,7 +7,8 @@ const { spawn, execFileSync } = require('node:child_process')
 const { once } = require('node:events')
 const { setTimeout: delay } = require('node:timers/promises')
 
-const source = path.resolve('src')
+const { extensionRoot, archiveSource } = require('./profile-source.cjs')
+const source = path.join(extensionRoot, 'src')
 const chrome123 = process.env.NEX_PHASE42_CHROME
 const parent = path.resolve(os.tmpdir())
 const prefix = 'nexivail-phase42-profile-'
@@ -581,12 +582,11 @@ async function main() {
   try {
     const origin = 'http://localhost:' + server.address().port
     const candidate = path.resolve(process.env.NEX_PHASE42_SRC ?? source)
-    const baseline = path.join(work, 'baseline', 'src')
+    let baseline
     if (mode === 'bench') {
-      fs.mkdirSync(path.dirname(baseline), { recursive: true })
-      const archive = path.join(work, 'baseline.tar')
-      execFileSync('git', ['archive', '-o', archive, baselineRevision, 'src'], { windowsHide: true })
-      execFileSync('tar.exe', ['-xf', archive, '-C', path.dirname(baseline)], { windowsHide: true })
+      const destination = path.join(work, 'baseline')
+      fs.mkdirSync(destination)
+      baseline = archiveSource(baselineRevision, destination)
     }
     const targets = (mode === 'bench' ? [['baseline', baseline], ['candidate', candidate]] : [['candidate', candidate]])
       .filter(([label]) => !process.env.NEX_PHASE42_ONLY || process.env.NEX_PHASE42_ONLY === label)

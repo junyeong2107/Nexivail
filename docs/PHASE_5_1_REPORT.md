@@ -23,11 +23,11 @@
 
 | 처리 경로 | 접근·처리 | 보존 및 삭제 |
 | --- | --- | --- |
-| [현재 탭 검사](../src/background/inspection.mjs) | 일시적으로 URL을 정규화한 뒤 호스트, 등록 가능 도메인 및 결과를 산출한다. URL 사용자 정보는 존재 여부만 신호로 사용한다. | 전체 URL은 저장하지 않는다. 화면에는 호스트와 검사 정보만 남는다. |
-| [DOM 검사](../src/background/privacy-inspection.mjs)와 [수집 함수](../src/content/privacy-inspector.mjs) | 최상위 문서의 폼 메타데이터를 제한적으로 처리한다. 문서를 다시 확인한 뒤 제한된 위험 근거를 반환한다. | 폼 값, 쿠키, 사이트 저장소 및 요청 내용에 접근하는 코드가 없다. 원본과 상세 결과는 저장하지 않는다. |
-| [다운로드 검사](../src/background/download-inspection.mjs)와 [분석 함수](../src/core/download-analyzer.mjs) | 사용자 요청 시 최근 24시간 최대 10개를 Chrome에서 받는다. 시크릿 항목을 제외하고 이름·로컬 경로·최초 및 최종 URL·MIME·상태·위험 코드와 시각을 일시 처리한다. | 원본은 팝업이나 Storage로 보내지 않는다. 팝업 결과를 지워도 Chrome의 원래 다운로드 이력은 유지된다. |
-| [설정](../src/storage/settings.mjs), [테마](../src/ui/theme.mjs), [규칙](../src/background/filtering-manager.mjs) | 표시 및 보호 설정과 사용자 제공 차단·예외 호스트를 보관하고 Chrome의 동적 규칙에 반영한다. | Chrome 프로필에 저장한다. 수정 또는 확장 제거로 관리한다. |
-| [활동 기록](../src/storage/activity-store.mjs) | 옵트인인 경우 작업 코드, 결과 코드, 분 단위 시각과 관리 상태를 보관한다. | 최대 200개·7일·32 KiB. 읽기·신규 저장 때 만료 항목을 정리하고, 전체 삭제 또는 기록을 끄면 로컬 기록을 삭제한다. |
+| [현재 탭 검사](../extension/src/background/inspection.mjs) | 일시적으로 URL을 정규화한 뒤 호스트, 등록 가능 도메인 및 결과를 산출한다. URL 사용자 정보는 존재 여부만 신호로 사용한다. | 전체 URL은 저장하지 않는다. 화면에는 호스트와 검사 정보만 남는다. |
+| [DOM 검사](../extension/src/background/privacy-inspection.mjs)와 [수집 함수](../extension/src/content/privacy-inspector.mjs) | 최상위 문서의 폼 메타데이터를 제한적으로 처리한다. 문서를 다시 확인한 뒤 제한된 위험 근거를 반환한다. | 폼 값, 쿠키, 사이트 저장소 및 요청 내용에 접근하는 코드가 없다. 원본과 상세 결과는 저장하지 않는다. |
+| [다운로드 검사](../extension/src/background/download-inspection.mjs)와 [분석 함수](../extension/src/core/download-analyzer.mjs) | 사용자 요청 시 최근 24시간 최대 10개를 Chrome에서 받는다. 시크릿 항목을 제외하고 이름·로컬 경로·최초 및 최종 URL·MIME·상태·위험 코드와 시각을 일시 처리한다. | 원본은 팝업이나 Storage로 보내지 않는다. 팝업 결과를 지워도 Chrome의 원래 다운로드 이력은 유지된다. |
+| [설정](../extension/src/storage/settings.mjs), [테마](../extension/src/ui/theme.mjs), [규칙](../extension/src/background/filtering-manager.mjs) | 표시 및 보호 설정과 사용자 제공 차단·예외 호스트를 보관하고 Chrome의 동적 규칙에 반영한다. | Chrome 프로필에 저장한다. 수정 또는 확장 제거로 관리한다. |
+| [활동 기록](../extension/src/storage/activity-store.mjs) | 옵트인인 경우 작업 코드, 결과 코드, 분 단위 시각과 관리 상태를 보관한다. | 최대 200개·7일·32 KiB. 읽기·신규 저장 때 만료 항목을 정리하고, 전체 삭제 또는 기록을 끄면 로컬 기록을 삭제한다. |
 
 전체 배포 JavaScript·HTML·CSS와 Manifest를 대상으로 실행 문자열, 원격 import·스크립트, CDN, 네트워크 송신, 위험 DOM 삽입, 민감 로그와 사이트 데이터 접근을 점검했다. URL 파싱과 PSL 출처 주석의 주소를 네트워크 호출과 구분했다. 확장 페이지의 CSP는 `connect-src 'none'`을 유지한다. Worker는 정확한 내부 페이지 주소와 확장 ID를 대조하며, 등록된 작업만 수신하고 설정 페이지의 작업 범위를 제한한다. 다운로드 입력은 별도로 검증한다. DOM 출력은 로컬 템플릿과 텍스트 렌더링을 사용한다.
 
@@ -37,7 +37,7 @@
 
 - Public Suffix List는 고정한 upstream 커밋의 ICANN·PRIVATE 부분을 전처리했다. 데이터 원본과 변환기를 보존하고 ZIP의 텍스트 모듈에 MPL 2.0·버전·커밋·출처 고지를 유지했다. 실제 공개 배포 전에 배포받는 사용자가 MPL 적용 자료의 변경용 소스에 접근할 경로를 확인한다. [데이터 출처](DEPENDENCIES.md#psl-전처리) · [MPL 2.0](https://www.mozilla.org/MPL/2.0/)
 - EasyList와 EasyPrivacy는 고정 커밋에서 선별·변환했다. 두 JSON에 CC BY-SA 3.0을 적용하며 ZIP의 NOTICE에 저작자, 변환 범위, 라이선스 및 공개 원본 링크를 유지했다. 비공개 저장소 링크는 공개 재현 자료를 제공하는 경로로 간주하지 않는다. [원본 및 변환](FILTER_DATA.md) · [EasyList 공식 라이선스](https://easylist.to/pages/licence.html) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/legalcode)
-- 기존 Nexivail 아이콘 16·32·48·128px를 유지했다. 저장소는 이를 Nexivail 디자인 리소스로 기록한다. 별도 제3자 이미지의 추가는 없으며 인터넷 외부 이미지 호출도 없다. 프로젝트 자체의 소프트웨어 라이선스를 변경하지 않았다. [아이콘 설명](../src/assets/README.md)
+- 기존 Nexivail 아이콘 16·32·48·128px를 유지했다. 저장소는 이를 Nexivail 디자인 리소스로 기록한다. 별도 제3자 이미지의 추가는 없으며 인터넷 외부 이미지 호출도 없다. 프로젝트 자체의 소프트웨어 라이선스를 변경하지 않았다. [아이콘 설명](../extension/src/assets/README.md)
 
 ## 패키지 검증
 

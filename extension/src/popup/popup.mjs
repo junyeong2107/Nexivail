@@ -395,8 +395,11 @@ async function refreshActivity(type = 'getActivity', payload) {
     for (const { timestamp, type, outcome } of entries) {
       activityDate ??= new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' })
       const item = document.createElement('li')
+      const scan = type === 'download' || type === 'privacy'
+      const outcomeKey = scan && (outcome === 'success' || outcome === 'partial')
+        ? `activityScan_${outcome}` : `activityOutcome_${outcome}`
       item.textContent = [activityDate.format(timestamp), message(`activityType_${type}`),
-        message(`activityOutcome_${outcome}`)].join(' · ')
+        message(outcomeKey)].join(' · ')
       activityList.append(item)
     }
     activityList.hidden = entries.length === 0

@@ -8,6 +8,27 @@ const lists = (host, exception = '') => ({ blockedDomains: host, exceptionDomain
 const stored = (host, exceptions = []) => ({ blockedDomains: [host], exceptionDomains: exceptions })
 const foreign = { id: 23, priority: 1, action: { type: 'block' }, condition: { regexFilter: '^https://foreign\\.test/' } }
 
+test('ordinary protection status repairs missing and modified rules and rejects stale ready on read failure', async () => {
+  const { manager, applied, fail, calls } = fixture({
+    protectionEnabled: true, protectionAwaitingLists: false, domainLists: stored('first.test')
+  }, [foreign])
+  await manager.initialize()
+  const [owned] = [...applied.keys()].filter(id => id !== foreign.id)
+  applied.delete(owned)
+  assert.equal((await manager.getStatus()).ruleCount, 1)
+  assert.ok(applied.has(owned))
+  applied.get(owned).priority++
+  assert.equal((await manager.settingsChanged()).state, 'active')
+  assert.deepEqual(applied.get(owned), compileProtectionRules(['first.test'])[0])
+  assert.deepEqual(applied.get(foreign.id), foreign)
+  fail.query = true
+  assert.equal((await manager.getStatus()).state, 'unverified')
+  fail.query = false
+  const before = calls.length
+  assert.equal((await manager.getStatus()).state, 'active')
+  assert.equal(calls.length, before)
+})
+
 function fixture(initial = {}, initialRules = []) {
   const data = structuredClone(initial)
   const applied = new Map(initialRules.map(rule => [rule.id, structuredClone(rule)]))
@@ -222,17 +243,17 @@ test('initialization and own Storage notifications share a verification pass', a
   })
   await manager.initialize()
   await manager.initialize()
-  assert.deepEqual(counts, { storageGet: 2, ruleGet: 1 })
+  assert.deepEqual(counts, { storageGet: 3, ruleGet: 1 })
   fail.afterWrite = () => { void manager.settingsChanged() }
   await manager.setDomainLists(lists('second.test'))
   assert.equal((await manager.getStatus()).state, 'active')
-  assert.deepEqual(counts, { storageGet: 4, ruleGet: 2 })
+  assert.deepEqual(counts, { storageGet: 7, ruleGet: 3 })
   assert.equal(calls.length, 2)
   await manager.setDomainLists(lists('second.test'))
   await manager.settingsChanged()
-  assert.deepEqual(counts, { storageGet: 6, ruleGet: 2 })
+  assert.deepEqual(counts, { storageGet: 9, ruleGet: 5 })
   await manager.refresh()
-  assert.deepEqual(counts, { storageGet: 7, ruleGet: 3 })
+  assert.deepEqual(counts, { storageGet: 10, ruleGet: 6 })
 })
 
 test('a status waiter discards the result if another change is queued while it waits', async () => {
@@ -382,7 +403,7 @@ test('an inspection uses a completed follow-up only when its stored snapshot mat
   assert.equal(stale.state, 'updating')
   await manager.getStatus()
   assert.equal((await manager.getStatusForInspection(fresh.protectionIntent)).state, 'active')
-  assert.equal(counts.ruleGet, readsBefore)
+  assert.equal(counts.ruleGet, readsBefore + 2)
 })
 
 test('an enabled legacy profile records its observed lists before an update, then detects loss', async () => {
