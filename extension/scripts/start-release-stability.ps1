@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Zip,
     [Parameter(Mandatory)][string]$Sha256,
     [Parameter(Mandatory)][ValidateRange(1, 28800)][int]$Seconds,
-    [Parameter(Mandatory)][ValidateSet('idle', 'repeated')][string]$Mode,
+    [Parameter(Mandatory)][ValidateSet('idle', 'repeated', 'integrated')][string]$Mode,
     [switch]$RecoverLock,
     [string]$NodePath = 'node.exe'
 )

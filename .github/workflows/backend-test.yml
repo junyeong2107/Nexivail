@@ -103,9 +103,11 @@ jobs:
           CREATE USER 'nexivail_test_app'@'%' IDENTIFIED BY '$NEXIVAIL_TEST_DB_PASSWORD';
           CREATE USER 'nexivail_test_migrate'@'%' IDENTIFIED BY '$NEXIVAIL_TEST_MIGRATION_PASSWORD';
           CREATE DATABASE nexivail_upgrade_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
+          CREATE DATABASE nexivail_upgrade_test_repeat CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
           GRANT SELECT, INSERT, UPDATE, DELETE ON nexivail_test.* TO 'nexivail_test_app'@'%';
           GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON nexivail_test.* TO 'nexivail_test_migrate'@'%';
           GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON nexivail_upgrade_test.* TO 'nexivail_test_migrate'@'%';
+          GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON nexivail_upgrade_test_repeat.* TO 'nexivail_test_migrate'@'%';
           SQL
           port="$(docker inspect --format '{{ (index (index .NetworkSettings.Ports "3306/tcp") 0).HostPort }}' "$container")"
           export NEXIVAIL_TEST_DB_URL="jdbc:mysql://127.0.0.1:${port}/nexivail_test?connectTimeout=3000&socketTimeout=10000&allowPublicKeyRetrieval=true"
@@ -115,3 +117,5 @@ jobs:
           echo "$stage"
           bash -n backend/gradlew
           ./backend/gradlew -p backend --no-daemon clean build mysqlTest
+          stage='Repeat MySQL tests with a fresh upgrade schema'
+          NEXIVAIL_TEST_UPGRADE_SCHEMA=nexivail_upgrade_test_repeat ./backend/gradlew -p backend --no-daemon mysqlTest

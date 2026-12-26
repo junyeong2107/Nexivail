@@ -286,7 +286,11 @@ export function createRuleManager(dnr, settings) {
       return queueWrite(async () => {
         const previous = observe ? await settings.getProtectionSettings().catch(() => null) : null
         const saved = await writeIntent(() => settings.setDomainLists(value, expected))
-        if (saved === null) return { conflict: true }
+        if (saved === null) {
+          // 쓰는 동안 받은 변경 알림은 여기서 검증한다. 알림이 늦어도 충돌은 최신 저장 의도를 확인한다.
+          await reconcile()
+          return { conflict: true }
+        }
         const status = await reconcile()
         if (observe) {
           const checked = last?.intent?.verifiedLists

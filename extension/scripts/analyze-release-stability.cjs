@@ -3,6 +3,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
 const { compileProtectionRules } = require('../src/core/rule-compiler.mjs')
+const { identity: windowsIdentity } = require('./windows-process-sample.cjs')
 
 // 프로파일러는 약 30초마다 표본을 수집한다. 2개 주기를 넘는 공백과 5초 이상의 시계 차이는 별도로 표시한다.
 const gapLimit = 60_000
@@ -64,6 +65,11 @@ function analyze(samples, status, zipHash) {
   const postflight = samples.find(row => row.event === 'postflight')
   const duration = launch?.seconds ?? 28800
   const trial = launch?.trial ?? 'active'
+  const records = [...status, ...samples]
+  const versioned = records.some(row => Object.hasOwn(row, 'recordVersion')) ||
+    status.some(row => Object.hasOwn(row, 'mode')) || rows.some(row => Object.hasOwn(row, 'missing')) ||
+    (postflight && Object.hasOwn(postflight, 'startedAt'))
+  const mode = 'idle'
   const checkpoints = [3600, 14400, 28800].filter(point => point <= duration)
   const launchTime = time(launch?.at)
   const integrity = Boolean(start && launch && typeof zipHash === 'string' && /^[a-f0-9]{64}$/.test(zipHash) && status[0] === launch &&
@@ -72,20 +78,28 @@ function analyze(samples, status, zipHash) {
     status.every(row => row.zipSha256 === zipHash && row.version === launch.version && row.runnerPid === launch.runnerPid &&
       finite(row.elapsedSeconds) && row.elapsedSeconds >= launch.elapsedSeconds && time(row.at) >= launchTime &&
       Math.abs(time(row.at) - launchTime - (row.elapsedSeconds - launch.elapsedSeconds) * 1000) <= clockTolerance) &&
-    Number.isSafeInteger(duration) && duration > 0 && duration <= 28800 && ['active', 'repeated'].includes(trial) &&
+    Number.isSafeInteger(duration) && duration > 0 && duration <= 28800 &&
+    (trial === 'active' || trial === 'repeated' || (versioned && trial === 'integrated')) &&
+    (!versioned || (typeof launch.runId === 'string' && records.every(row => row.recordVersion === 1) &&
+      status.every(row => row.mode === mode && row.profilerPid === launch.profilerPid))) &&
     (launch.runId === undefined || (typeof launch.runId === 'string' && launch.runId.length > 0 &&
       status.every(row => row.runId === launch.runId && row.seconds === duration && row.trial === trial))) &&
-    start.trial === trial && start.mode === 'idle' && start.seconds === duration &&
+    start.trial === trial && start.mode === mode && start.seconds === duration &&
     start.elapsed === 0 && time(start.startedAt) >= launchTime && pid(start.browserPid) &&
     ![launch.profilerPid, launch.runnerPid].includes(start.browserPid) &&
     typeof start.profile === 'string' && start.profile.length > 0 && typeof start.source === 'string' && start.source.length > 0 &&
     typeof launch.version === 'string' && launch.version.length > 0 && orderedSamples(samples) &&
     (end.event !== 'complete' || (time(end.at) >= time(postflight?.sampledAt) &&
       sameMembers(end.checkpoints, checkpoints))) &&
-    [start, ...rows, ...points, ...(postflight ? [postflight] : [])].every(row =>
+    samples.every(row =>
       row.zipSha256 === zipHash && row.versionInManifest === launch.version && row.profilerPid === launch.profilerPid &&
-      row.browserPid === start.browserPid && row.profile === start.profile && row.source === start.source && row.runId === launch.runId) &&
-    [...rows, ...points].every(row => row.startedAt === start.startedAt))
+      row.browserPid === start.browserPid && row.profile === start.profile && row.source === start.source && row.runId === launch.runId &&
+      // 실행 ID 도입 이전 기록에는 개별 표본의 일부 필드가 없었다.
+      (launch.runId === undefined
+        ? [['trial', trial], ['mode', mode], ['seconds', duration]].every(([key, expected]) =>
+          !Object.hasOwn(row, key) || row[key] === expected)
+        : row.trial === trial && row.mode === mode && row.seconds === duration) &&
+      ((row.event === 'postflight' && !versioned && !Object.hasOwn(row, 'startedAt')) || row.startedAt === start.startedAt)))
   let previous = 0
   let previousWall = time(start?.startedAt)
   let maxGap = 0
@@ -119,7 +133,7 @@ function analyze(samples, status, zipHash) {
     worker = row.worker
     const processInfo = Array.isArray(row.processInfo) ? row.processInfo.filter(item => object(item) && pid(item.id) &&
       typeof item.type === 'string' && item.type.length > 0 && finite(item.cpuTime)) : []
-    const processKey = item => start?.runId === undefined ? item.id : `${item.type}:${item.id}`
+    const processKey = item => versioned ? windowsIdentity(item) : start?.runId === undefined ? item.id : `${item.type}:${item.id}`
     const intervalCpu = processInfo.reduce((sum, item) => {
       const key = processKey(item)
       return sum + (previousCpu.has(key) ? Math.max(0, item.cpuTime - previousCpu.get(key)) : 0)
@@ -127,13 +141,15 @@ function analyze(samples, status, zipHash) {
     if ((index ? !finite(row.intervalCpuSeconds) : row.intervalCpuSeconds !== null) || !finite(row.liveCpuSeconds) ||
         (index && Math.abs(intervalCpu - row.intervalCpuSeconds) > 0.001) ||
         !processInfo.length || processInfo.length !== row.processInfo?.length ||
+        (versioned && processInfo.some(item => !pid(item.startTimeMs) || item.startTimeMs > wall)) ||
         new Set(processInfo.map(item => item.id)).size !== processInfo.length ||
         !sameMembers(processInfo.filter(item => item.type === 'browser').map(item => item.id), [start?.browserPid]) ||
         Math.abs(processInfo.reduce((sum, item) => sum + item.cpuTime, 0) - row.liveCpuSeconds) > 0.001) invalidCpu++
     if (finite(row.intervalCpuSeconds)) observedCpu += row.intervalCpuSeconds
     const memory = new Map((Array.isArray(row.memory) ? row.memory : []).filter(item => object(item) && pid(item.Id) &&
       bytes(item.PrivateMemorySize64) && bytes(item.WorkingSet64)).map(item => [item.Id, item]))
-    if (!processInfo.length || memory.size !== row.memory?.length || memory.size !== processInfo.length ||
+    if ((versioned && (!Array.isArray(row.missing) || row.missing.length)) ||
+        !processInfo.length || memory.size !== row.memory?.length || memory.size !== processInfo.length ||
         processInfo.some(item => !memory.has(item.id)) || !bytes(row.chromePrivateBytes) || !bytes(row.rendererWorkingSetBytes) ||
         [...memory.values()].reduce((sum, item) => sum + item.PrivateMemorySize64, 0) !== row.chromePrivateBytes ||
         processInfo.filter(item => item.type === 'renderer').reduce((sum, item) => sum + (memory.get(item.id)?.WorkingSet64 ?? 0), 0)

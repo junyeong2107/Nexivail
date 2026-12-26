@@ -30,4 +30,11 @@ IntelliJ에서는 `backend/settings.gradle`을 독립 Gradle 프로젝트로 연
 
 CI는 공식 MySQL 컨테이너와 실행마다 생성한 임시 자격증명을 사용한다. 로컬은 MySQL 서버에 직접 연결하므로 Docker가 필요 없다. Gradle 결과물은 `backend/build/`에 두며 Chrome ZIP은 저장소 루트의 기존 확장 파일 목록을 사용한다. [검증 보고서](../docs/PHASE_6_1_REPORT.md)
 
-업그레이드 회귀는 같은 격리 서버에 비어 있는 `nexivail_upgrade_test` 스키마를 요구한다. `nexivail_test_migrate`에 이 스키마의 `SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES`만 추가로 부여한다. 실행 계정에는 이 스키마의 권한을 부여하지 않는다. 테스트는 V1부터 합성 데이터를 넣고 V2를 적용한다. 재실행할 때는 새 격리 테스트 환경을 준비한다. 테스트가 기존 DB의 테이블을 삭제하거나 Flyway 이력을 되돌리지는 않는다.
+업그레이드 회귀는 같은 격리 서버에 비어 있는 `nexivail_upgrade_test` 스키마를 요구한다. `nexivail_test_migrate`에 해당 스키마의 `SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES`만 추가로 부여한다. 실행 계정에는 이 스키마의 권한을 부여하지 않는다. 테스트는 V1부터 합성 데이터를 넣고 V2를 적용한다.
+
+동일한 격리 서버에서 재실행하려면 관리자가 비어 있는 별도 스키마를 준비하고 마이그레이션 계정에 같은 권한을 부여한다. 이름은 `nexivail_upgrade_test_` 뒤에 영문 소문자·숫자 1~32자를 붙인다. CI는 두 번째 실행에서 `nexivail_upgrade_test_repeat`를 사용한다. 기존 테이블과 Flyway 이력은 보존된다.
+
+```powershell
+$env:NEXIVAIL_TEST_UPGRADE_SCHEMA = 'nexivail_upgrade_test_repeat'
+.\backend\gradlew.bat -p backend mysqlTest
+```

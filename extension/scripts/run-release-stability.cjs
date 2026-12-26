@@ -4,6 +4,7 @@ const path = require('node:path')
 const { createHash, randomUUID } = require('node:crypto')
 const { spawn, execFileSync } = require('node:child_process')
 const { extensionRoot } = require('./profile-source.cjs')
+const { sampleProcesses } = require('./windows-process-sample.cjs')
 
 const parent = path.join(os.tmpdir(), 'Nexivail-0.5.1-stability')
 const lock = path.join(parent, 'active.lock')
@@ -11,15 +12,46 @@ const lock = path.join(parent, 'active.lock')
 function argumentsFor([zip, hash, duration, mode, flag, ...rest]) {
   const seconds = Number(duration)
   if (!zip || typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash) || !/^\d+$/.test(duration ?? '') ||
-      !Number.isSafeInteger(seconds) || seconds < 1 || seconds > 28800 || !['idle', 'repeated'].includes(mode) ||
+      !Number.isSafeInteger(seconds) || seconds < 1 || seconds > 28800 || !['idle', 'repeated', 'integrated'].includes(mode) ||
       (flag !== undefined && flag !== '--recover-lock') || rest.length) {
-    throw Error('Usage: run-release-stability.cjs <zip> <expected-sha256> <seconds:1..28800> <idle|repeated> [--recover-lock]')
+    throw Error('Usage: run-release-stability.cjs <zip> <expected-sha256> <seconds:1..28800> <idle|repeated|integrated> [--recover-lock]')
   }
   return { zip: path.resolve(zip), expected: hash.toLowerCase(), seconds, trial: mode === 'idle' ? 'active' : mode,
     recover: flag === '--recover-lock' }
 }
 
-function acquireLock(recover) {
+async function processStart(pid) {
+  const { processInfo } = await sampleProcesses([{ id: pid, type: 'node' }], Date.now())
+  return processInfo[0]?.startTimeMs
+}
+
+async function ownerIsGone(pid, expectedStart) {
+  try { process.kill(pid, 0) } catch (error) {
+    if (error.code === 'ESRCH') return true
+    throw error
+  }
+  if (expectedStart === undefined) return false
+  const currentStart = await processStart(pid)
+  return currentStart !== undefined && currentStart !== expectedStart
+}
+
+async function recoverable(contents, gone = ownerIsGone) {
+  let records
+  try { records = contents.trim().split(/\r?\n/).map(line => JSON.parse(line)) } catch { return false }
+  const [owner, starting, profiler] = records
+  const pid = value => Number.isSafeInteger(value) && value > 0
+  if (!pid(owner?.pid) || records.length > 3) return false
+  if (owner.phase === undefined) {
+    return records.length === 1 && (owner.profilerPid === undefined || pid(owner.profilerPid)) &&
+      await gone(owner.pid) && (owner.profilerPid === undefined || await gone(owner.profilerPid))
+  }
+  if (owner.phase !== 'preparing' || !pid(owner.startedAt)) return false
+  if (records.length !== 1 && (starting?.phase !== 'spawning' || profiler?.phase !== 'running' ||
+      !pid(profiler.pid) || !pid(profiler.startedAt) || profiler.pid === owner.pid)) return false
+  return await gone(owner.pid, owner.startedAt) && (!profiler || await gone(profiler.pid, profiler.startedAt))
+}
+
+async function acquireLock(recover) {
   fs.mkdirSync(parent, { recursive: true })
   try { return fs.openSync(lock, 'wx') } catch (error) {
     if (error.code !== 'EEXIST' || !recover) throw error
@@ -28,16 +60,7 @@ function acquireLock(recover) {
   const guard = lock + '.recovery'
   const handle = fs.openSync(guard, 'wx')
   try {
-    const { pid, profilerPid } = JSON.parse(fs.readFileSync(lock, 'utf8'))
-    for (const owner of profilerPid === undefined ? [pid] : [pid, profilerPid]) {
-      if (!Number.isSafeInteger(owner) || owner < 1) throw Error('Unknown lock owner')
-      try {
-        process.kill(owner, 0)
-        throw Error('Stability runner or profiler is still active')
-      } catch (error) {
-        if (error.code !== 'ESRCH') throw error
-      }
-    }
+    if (!await recoverable(fs.readFileSync(lock, 'utf8'))) throw Error('Lock owner is active or could not be verified')
     fs.renameSync(lock, path.join(parent, 'stale-' + randomUUID() + '.lock'))
     return fs.openSync(lock, 'wx')
   } finally {
@@ -72,8 +95,11 @@ async function main() {
   const bytes = fs.readFileSync(zip)
   if (createHash('sha256').update(bytes).digest('hex') !== expected) throw Error('ZIP SHA-256 mismatch')
   // 동시 실행을 차단하고 이전 실행 폴더와 로그를 보존한다.
-  const handle = acquireLock(recover)
+  const startedAt = await processStart(process.pid)
+  if (startedAt === undefined) throw Error('Cannot identify the stability runner process')
+  const handle = await acquireLock(recover)
   try {
+    fs.writeFileSync(handle, JSON.stringify({ phase: 'preparing', pid: process.pid, startedAt }) + '\n')
     await runCandidate(handle, bytes, expected, seconds, trial)
   } finally {
     fs.closeSync(handle)
@@ -88,12 +114,13 @@ async function runCandidate(handle, bytes, expected, seconds, trial) {
   const samples = path.join(run, 'samples.jsonl')
   const stopFile = path.join(run, 'stop.requested')
   const launchedAt = Date.now()
+  let profilerPid
   const report = (event, fields = {}) => fs.appendFileSync(status, JSON.stringify({
     event, at: new Date().toISOString(), elapsedSeconds: (Date.now() - launchedAt) / 1000,
-    version: '0.5.1', zipSha256: expected, runnerPid: process.pid, runId, seconds, trial, ...fields
+    version: '0.5.1', zipSha256: expected, runnerPid: process.pid, profilerPid, runId, seconds, trial,
+    recordVersion: 1, mode: 'idle', ...fields
   }) + '\n')
   try {
-    fs.writeFileSync(handle, JSON.stringify({ pid: process.pid, run, runId }))
     console.log(`Stability evidence: ${run}`)
     const localZip = path.join(run, 'Nexivail.zip')
     const source = fs.mkdtempSync(path.join(run, 'extension-'))
@@ -108,19 +135,32 @@ async function runCandidate(handle, bytes, expected, seconds, trial) {
     const env = { ...process.env, NEX_PHASE31_SRC: source, NEX_PHASE35_STATE: trial,
       NEX_PHASE35_ACTIVITY: 'off', NEX_PHASE35_OUTPUT: samples, NEX_PHASE35_STOP_FILE: stopFile,
       NEX_PHASE35_ZIP_SHA256: expected, NEX_PHASE35_RUN_ID: runId }
-    delete env.NEX_PHASE31_OLD
     delete env.NEX_PHASE35_COMMIT
     const consoleLog = fs.openSync(path.join(run, 'profiler.log'), 'wx')
     try {
-      const outcome = await new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, [path.join(__dirname, 'profile-phase35.cjs'), 'idle', String(seconds)],
+      fs.writeFileSync(handle, JSON.stringify({ phase: 'spawning', run, runId }) + '\n')
+      let child
+      const finished = new Promise(resolve => {
+        child = spawn(process.execPath, [path.join(__dirname, 'profile-phase35.cjs'), 'idle', String(seconds)],
           { cwd: extensionRoot, env, windowsHide: true, stdio: ['ignore', consoleLog, consoleLog] })
-        child.once('error', reject)
+        child.once('error', error => resolve({ error }))
         child.once('exit', (code, signal) => resolve({ code, signal }))
-        fs.ftruncateSync(handle, 0)
-        fs.writeSync(handle, JSON.stringify({ pid: process.pid, profilerPid: child.pid, run, runId }), 0, 'utf8')
-        report('launch', { profilerPid: child.pid, samples, stopFile })
       })
+      profilerPid = child.pid
+      try {
+        if (profilerPid !== undefined) {
+          report('launch', { samples, stopFile })
+          const startedAt = await processStart(profilerPid)
+          if (startedAt !== undefined) {
+            fs.writeFileSync(handle, JSON.stringify({ phase: 'running', pid: profilerPid, startedAt }) + '\n')
+          }
+        }
+      } finally {
+        // 기록 쓰기가 실패해도 자식이 끝나기 전에 잠금을 해제하지 않는다.
+        await finished
+      }
+      const outcome = await finished
+      if (outcome.error) throw outcome.error
       const rows = fs.existsSync(samples)
         ? fs.readFileSync(samples, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : []
       const last = rows.at(-1)
@@ -139,4 +179,4 @@ async function runCandidate(handle, bytes, expected, seconds, trial) {
 }
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1 })
-module.exports = { argumentsFor, validateEntries }
+module.exports = { argumentsFor, recoverable, validateEntries }

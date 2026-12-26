@@ -39,6 +39,7 @@ function fixture(initial = {}, initialRules = []) {
     async get(keys) {
       counts.storageGet++
       if (fail.read) throw Error('Storage read failed')
+      fail.beforeRead?.(keys)
       return structuredClone(Object.fromEntries([keys].flat().filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]])))
     },
     async set(values) {
@@ -290,6 +291,44 @@ test('a failed local write still verifies an external change received during tha
   await assert.rejects(manager.setDomainLists(lists('discarded.test')), /Storage write failed/)
   assert.equal((await manager.getStatus()).state, 'active')
   assert.match([...applied.values()][0].condition.regexFilter, /external/)
+})
+
+test('an edit conflict still applies the external intent and preserves unrelated rules', async () => {
+  const { manager, settings, data, fail, applied, calls } = fixture({
+    protectionEnabled: true, protectionAwaitingLists: false, domainLists: stored('first.test')
+  }, [foreign])
+  await manager.initialize()
+  const expected = await settings.getDomainLists()
+  fail.beforeRead = keys => {
+    if (keys !== 'domainLists') return
+    fail.beforeRead = undefined
+    for (const host of ['external.test', 'latest.test']) {
+      data.domainLists = stored(host)
+      manager.settingsChanged()
+    }
+  }
+  const revision = manager.setDomainLists(lists('unsaved.test'), undefined, expected)
+  const status = manager.getStatus()
+  assert.deepEqual(await revision, { conflict: true })
+  await status
+  assert.deepEqual(data.domainLists, stored('latest.test'))
+  assert.deepEqual([...applied.values()], [foreign, ...compileProtectionRules(['latest.test'])])
+  assert.equal(calls.length, 2)
+})
+
+test('an edit conflict honors external disable before the delayed change notification', async () => {
+  const { manager, settings, data, applied, calls } = fixture({
+    protectionEnabled: true, protectionAwaitingLists: false, domainLists: stored('first.test')
+  }, [foreign])
+  await manager.initialize()
+  const expected = await settings.getDomainLists()
+  data.protectionEnabled = false
+  data.domainLists = stored('external.test')
+  assert.deepEqual(await manager.setDomainLists(lists('unsaved.test'), undefined, expected), { conflict: true })
+  assert.deepEqual([...applied.values()], [foreign])
+  assert.equal((await manager.settingsChanged()).state, 'disabled')
+  assert.deepEqual(data.domainLists, stored('external.test'))
+  assert.equal(calls.length, 2)
 })
 
 test('inspection compares the lists and toggle it read before trusting confirmed rules', async () => {

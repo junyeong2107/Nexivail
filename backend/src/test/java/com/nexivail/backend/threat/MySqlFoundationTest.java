@@ -81,8 +81,12 @@ class MySqlFoundationTest {
     void upgradesAnIsolatedV1SchemaAndRetainsAccountData() throws SQLException {
         // 통합 구성에서 검증된 루프백 URL의 스키마명만 바꾼다. 일반 시험 DB는 비우지 않는다.
         var config = configuration();
+        String schema = System.getenv().getOrDefault("NEXIVAIL_TEST_UPGRADE_SCHEMA", "nexivail_upgrade_test");
+        if (!schema.matches("nexivail_upgrade_test(?:_[a-z0-9]{1,32})?")) {
+            throw new IllegalArgumentException("The upgrade test requires a dedicated nexivail_upgrade_test schema");
+        }
         String url = ((String) config.get("spring.flyway.url"))
-                .replaceFirst("/nexivail_test(?=\\?|$)", "/nexivail_upgrade_test");
+                .replaceFirst("/nexivail_test(?=\\?|$)", "/" + schema);
         String user = (String) config.get("spring.flyway.user");
         String password = (String) config.get("spring.flyway.password");
         var v1 = Flyway.configure().dataSource(url, user, password).target("1").load();

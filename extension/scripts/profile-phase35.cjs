@@ -8,6 +8,7 @@ const { once } = require('node:events')
 const { setTimeout: delay } = require('node:timers/promises')
 
 const { extensionRoot, archiveSource } = require('./profile-source.cjs')
+const { identity, sampleProcesses } = require('./windows-process-sample.cjs')
 let root = path.resolve(process.env.NEX_PHASE31_SRC ?? path.join(extensionRoot, 'src'))
 const chrome123 = process.env.NEX_PHASE31_OLD
 const executable = process.env.NEX_PHASE35_CHROME ?? chrome123 ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
@@ -132,7 +133,7 @@ class Browser {
 
 async function idle(browser, popup, context, seconds, workload) {
   if (popup) await browser.call('Target.closeTarget', { targetId: popup.targetId })
-  context = { ...context, startedAt: new Date().toISOString() }
+  context.startedAt = new Date().toISOString()
   report({ ...context, event: 'start', elapsed: 0 })
   const start = performance.now()
   const milestones = [3600, 14400, 28800].filter(point => point <= seconds)
@@ -148,21 +149,17 @@ async function idle(browser, popup, context, seconds, workload) {
         sampledAt: new Date().toISOString(), elapsed: performance.now() - start })
       return false
     }
-    await workload?.()
+    const work = await workload?.()
     // 브라우저 수준의 프로세스 정보만 조회해 Worker의 자연 종료를 방해하지 않는다.
-    const { processInfo } = await browser.call('SystemInfo.getProcessInfo')
-    const ids = processInfo.map(process => process.id).join(',')
-    const command = '@(Get-Process -Id ' + ids +
-      ' -ErrorAction SilentlyContinue | Select-Object Id,PrivateMemorySize64,WorkingSet64) | ConvertTo-Json -Compress'
-    const memory = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-Command', command], {
-      encoding: 'utf8', windowsHide: true
-    }))
+    const { processInfo: chrome } = await browser.call('SystemInfo.getProcessInfo')
+    const { processInfo, memory, missing } = await sampleProcesses(chrome, Date.now())
     const elapsed = performance.now() - start
     const wall = Date.now()
     const intervalSeconds = (wall - previousWall) / 1000
     let intervalCpuSeconds = 0
-    for (const { id, type, cpuTime } of processInfo) {
-      const key = `${type}:${id}`
+    for (const item of processInfo) {
+      const { cpuTime } = item
+      const key = identity(item)
       if (previousProcesses.has(key)) intervalCpuSeconds += Math.max(0, cpuTime - previousProcesses.get(key))
     }
     const renderers = new Set(processInfo.filter(item => item.type === 'renderer').map(item => item.id))
@@ -172,7 +169,9 @@ async function idle(browser, popup, context, seconds, workload) {
       if (renderers.has(process.Id)) sums.rendererWorkingSetBytes += process.WorkingSet64
     }
     const sample = { ...context, sampledAt: new Date(wall).toISOString(), elapsed,
-      worker: Boolean(await browser.worker()), processInfo, memory, ...sums,
+      worker: Boolean(await browser.worker()), processInfo, memory, missing, work,
+      chromePrivateBytes: missing.length ? null : sums.chromePrivateBytes,
+      rendererWorkingSetBytes: missing.length ? null : sums.rendererWorkingSetBytes,
       intervalSeconds, intervalCpuSeconds: previousElapsed ? intervalCpuSeconds : null,
       liveCpuSeconds: processInfo.reduce((sum, item) => sum + item.cpuTime, 0) }
     for (const point of milestones) {
@@ -181,7 +180,7 @@ async function idle(browser, popup, context, seconds, workload) {
       }
     }
     report({ ...sample, event: elapsed >= seconds * 1000 ? 'complete' : 'sample' })
-    previousProcesses = new Map(processInfo.map(item => [`${item.type}:${item.id}`, item.cpuTime]))
+    previousProcesses = new Map(processInfo.map(item => [identity(item), item.cpuTime]))
     previousElapsed = elapsed
     previousWall = wall
     remaining = seconds * 1000 - elapsed
@@ -265,13 +264,13 @@ async function compare(browser, popup, send, context) {
 async function main() {
   const mode = process.argv[2] ?? 'compare'
   if (!['compare', 'idle', 'repeat'].includes(mode)) throw Error('Use compare, idle, or repeat')
-  if (!['uninstalled', 'off', 'active', 'download-ready', 'repeated', 'scans'].includes(trial) ||
+  if (!['uninstalled', 'off', 'active', 'download-ready', 'repeated', 'integrated', 'scans'].includes(trial) ||
       (mode !== 'idle' && trial !== 'off')) throw Error('NEX_PHASE35_STATE applies only to idle profiling')
   const seconds = Number(process.argv[3] ?? '33')
   if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > 28800) throw Error('Invalid duration')
-  const activity = process.env.NEX_PHASE35_ACTIVITY ?? 'off'
+  const activity = trial === 'integrated' ? 'on' : process.env.NEX_PHASE35_ACTIVITY ?? 'off'
   assert(['off', 'on'].includes(activity))
-  assert(activity === 'off' || trial === 'scans', 'Activity logging applies to the scan workload')
+  assert(activity === 'off' || ['scans', 'integrated'].includes(trial), 'Activity logging applies to the scan and integrated workloads')
   const requestedCommit = process.env.NEX_PHASE35_COMMIT
   assert(!requestedCommit || !process.env.NEX_PHASE31_SRC, 'Choose a commit or a source path')
   assert(trial !== 'scans' || process.env.NEX_PHASE31_SRC, 'Scans require an isolated source fixture')
@@ -301,18 +300,22 @@ async function main() {
     await until(() => browser.evaluate(popup.sid, "document.querySelector('#refresh')?.disabled === false"))
     const context = { ...environment, browser: version, trial, ready: performance.now() - start,
       profilerPid: process.pid, browserPid: browser.process.pid,
-      zipSha256: process.env.NEX_PHASE35_ZIP_SHA256 ?? null, runId: process.env.NEX_PHASE35_RUN_ID }
-    const send = (type, value, target = popup) => browser.evaluate(target.sid,
-      'chrome.runtime.sendMessage(' + JSON.stringify({ type, value }) + ')', 30000)
+      zipSha256: process.env.NEX_PHASE35_ZIP_SHA256 ?? null, runId: process.env.NEX_PHASE35_RUN_ID,
+      recordVersion: process.env.NEX_PHASE35_RUN_ID ? 1 : undefined }
+    const send = (type, value, target = popup, expected) => browser.evaluate(target.sid,
+      'chrome.runtime.sendMessage(' + JSON.stringify({ type, value, expected }) + ')', 30000)
     if (mode === 'idle') {
-      if (trial === 'active' || trial === 'repeated') {
-        assert((await send('setDomainLists', { blockedDomains: 'blocked.example.test', exceptionDomains: '' })).ok)
+      const verifiesProtection = ['active', 'repeated', 'integrated'].includes(trial)
+      const originalLists = { blockedDomains: 'blocked.example.test', exceptionDomains: '' }
+      if (verifiesProtection) {
+        assert((await send('setDomainLists', originalLists)).ok)
         assert.equal((await send('setProtectionEnabled', true)).data.state, 'active')
         assert((await send('setFilteringSettings', {
           adBlockingEnabled: true, trackerBlockingEnabled: true, exceptions: ''
         })).ok)
         await until(async () => (await send('getDashboardProtection')).data?.filtering.state === 'ready')
       }
+      if (trial === 'integrated') assert.equal((await send('setActivityEnabled', true)).data.enabled, true)
       if (trial === 'download-ready' || trial === 'scans') {
         assert(manifest.permissions.includes('downloads'), 'Use a disposable native Downloads fixture')
         const response = await send('setDownloadEnabled', true)
@@ -331,27 +334,54 @@ async function main() {
         page = await browser.tab('http://localhost:' + server.address().port)
       }
       // 반복 시험도 각 표본 사이에 문서를 닫아 상시 열린 팝업의 비용과 구분한다.
-      const workload = trial === 'repeated' || trial === 'scans' ? async () => {
+      const workload = ['repeated', 'integrated', 'scans'].includes(trial) ? async () => {
+        const began = performance.now()
         const target = await browser.tab('chrome-extension://' + id + '/popup/index.html')
+        let operations
         try {
           await until(() => browser.evaluate(target.sid, "document.querySelector('#refresh')?.disabled === false"))
-          if (page) await browser.call('Page.bringToFront', {}, page.sid)
-          for (let i = 0; i < 20; i++) {
-            if (page) {
-              assert.equal((await send('inspectPrivacy', undefined, target)).data.status, 'complete')
-              assert(['complete', 'empty'].includes((await send('inspectDownloads', undefined, target)).data.status))
-            } else {
-              const status = (await send('getDashboardProtection', undefined, target)).data
-              assert.equal(status?.protection.state, 'active')
-              assert.equal(status.filtering.state, 'ready')
+          if (trial === 'integrated') {
+            const editor = await browser.tab('chrome-extension://' + id + '/options/index.html')
+            try {
+              await until(() => browser.evaluate(editor.sid, 'Boolean(globalThis.chrome?.runtime?.id)'))
+              const expected = (await send('getEditorSettings', undefined, editor)).data.domainLists
+              await browser.evaluate(editor.sid, `chrome.storage.local.set({
+                domainLists: { blockedDomains: ['latest.example.test'], exceptionDomains: [] }
+              })`)
+              const conflict = await send('setDomainLists', originalLists, editor, expected)
+              assert.equal(conflict.data?.conflict, true)
+              const rules = await browser.evaluate(editor.sid, 'chrome.declarativeNetRequest.getDynamicRules()')
+              assert.equal(rules.length, 1)
+              assert(rules[0].condition.regexFilter.includes('latest'))
+            } finally {
+              await browser.call('Target.closeTarget', { targetId: editor.targetId })
             }
+            assert((await send('setDomainLists', originalLists, target)).ok)
+            assert((await send('inspect', undefined, target)).ok)
+            assert.equal((await send('getDashboardProtection', undefined, target)).data.filtering.state, 'ready')
+            assert((await send('getActivity', undefined, target)).ok)
+            operations = { inspect: 1, dashboard: 1, optionsDocuments: 1, listConflict: 1, listSave: 1, activityRead: 1 }
+          } else {
+            if (page) await browser.call('Page.bringToFront', {}, page.sid)
+            for (let i = 0; i < 20; i++) {
+              if (page) {
+                assert.equal((await send('inspectPrivacy', undefined, target)).data.status, 'complete')
+                assert(['complete', 'empty'].includes((await send('inspectDownloads', undefined, target)).data.status))
+              } else {
+                const status = (await send('getDashboardProtection', undefined, target)).data
+                assert.equal(status?.protection.state, 'active')
+                assert.equal(status.filtering.state, 'ready')
+              }
+            }
+            operations = page ? { privacy: 20, downloads: 20 } : { dashboard: 20 }
           }
         } finally {
           await browser.call('Target.closeTarget', { targetId: target.targetId })
         }
+        return { ...operations, popupDocuments: 1, elapsedMs: performance.now() - began }
       } : undefined
       const complete = await idle(browser, popup, context, seconds, workload)
-      if (complete && (trial === 'active' || trial === 'repeated')) {
+      if (complete && verifiesProtection) {
         const workerWasIdle = !await browser.worker()
         const target = await browser.tab('chrome-extension://' + id + '/popup/index.html')
         try {
